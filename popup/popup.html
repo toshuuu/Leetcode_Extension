@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LeetCode Focus+</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body data-theme="dark">
+  <div class="app-shell">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="brand">
+        <img src="../assets/icons/icon48.png" alt="LeetCode Focus+ logo" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">LeetCode Focus+</h1>
+          <p class="brand-sub" id="header-context">Ready</p>
+        </div>
+      </div>
+      <div class="header-actions">
+        <span id="focus-badge" class="status-pill is-hidden" title="Focus Mode is active">Focus On</span>
+        <button type="button" id="theme-toggle-btn" class="icon-btn" title="Toggle Light/Dark theme" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tab-bar" role="tablist" aria-label="Extension sections">
+      <button type="button" role="tab" aria-selected="true" aria-controls="panel-problem" id="tab-problem" class="tab-btn is-active" data-tab="problem">Problem</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-modes" id="tab-modes" class="tab-btn" data-tab="modes">Display</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-saved" id="tab-saved" class="tab-btn" data-tab="saved">Saved</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-goals" id="tab-goals" class="tab-btn" data-tab="goals">Goals</button>
+      <button type="button" role="tab" aria-selected="false" aria-controls="panel-settings" id="tab-settings" class="tab-btn" data-tab="settings">Settings</button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="tab-panels">
+      <!-- TAB 1: PROBLEM -->
+      <section id="panel-problem" class="tab-panel is-active" role="tabpanel" aria-labelledby="tab-problem">
+        <div id="no-problem-state" class="card empty-state is-hidden">
+          <p class="empty-title">No active LeetCode problem detected</p>
+          <p class="empty-desc">Open any problem on <code>leetcode.com/problems/...</code> to view ratings, timer, notes, and recommendations.</p>
+        </div>
+
+        <div id="problem-workspace">
+          <!-- Current Problem Summary -->
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title" id="prob-title">Loading problem...</h2>
+              <span id="prob-diff" class="badge badge-muted">—</span>
+            </div>
+            <div class="meta-grid">
+              <div class="meta-item">
+                <span class="meta-label">Rating</span>
+                <div class="meta-value-row">
+                  <strong id="prob-rating">—</strong>
+                  <span id="prob-range-badge" class="badge is-hidden"></span>
+                </div>
+              </div>
+              <div class="meta-item">
+                <span class="meta-label">Contest</span>
+                <strong id="prob-contest">—</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Timer -->
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">Problem Timer</h2>
+              <label class="inline-check">
+                <input type="checkbox" id="timer-autostart" />
+                <span>Auto-start</span>
+              </label>
+            </div>
+            <div class="timer-row">
+              <div class="timer-display" id="timer-display" aria-live="off">00:00</div>
+              <div class="btn-group">
+                <button type="button" id="timer-start-btn" class="btn btn-primary btn-sm">Start</button>
+                <button type="button" id="timer-pause-btn" class="btn btn-secondary btn-sm is-hidden">Pause</button>
+                <button type="button" id="timer-reset-btn" class="btn btn-ghost btn-sm">Reset</button>
+              </div>
+            </div>
+          </section>
+
+          <!-- Revision Status & Labels -->
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">Revision &amp; Labels</h2>
+            </div>
+            <div class="field-row">
+              <label for="revision-select" class="field-label">Revision Status</label>
+              <select id="revision-select" class="select-input">
+                <option value="not_attempted">Not attempted</option>
+                <option value="solved_confidently">Solved confidently</option>
+                <option value="needed_help">Needed help</option>
+                <option value="revisit">Revisit</option>
+                <option value="could_not_solve">Could not solve</option>
+              </select>
+            </div>
+
+            <div class="field-block">
+              <span class="field-label">Problem Labels</span>
+              <div id="problem-labels-list" class="chip-grid" role="group" aria-label="Problem labels"></div>
+              <div class="inline-form">
+                <input type="text" id="new-label-input" class="text-input" placeholder="New custom label..." maxlength="24" aria-label="New custom label" />
+                <button type="button" id="add-label-btn" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+              <p id="label-feedback" class="feedback-text" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <!-- Quick Notes -->
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">Quick Notes</h2>
+              <span id="notes-updated" class="muted-small">No notes yet</span>
+            </div>
+            <textarea id="notes-textarea" class="notes-area" rows="4" placeholder="Jot down intuition, edge cases, time/space complexity..."></textarea>
+            <div id="notes-empty-hint" class="muted-small">Empty state: Start typing to auto-save notes for this problem.</div>
+            <div class="notes-actions">
+              <button type="button" id="notes-copy-btn" class="btn btn-secondary btn-sm">Copy Notes</button>
+              <div id="notes-delete-wrap">
+                <button type="button" id="notes-delete-btn" class="btn btn-danger-ghost btn-sm">Delete</button>
+                <span id="notes-delete-confirm" class="confirm-inline is-hidden">
+                  <span>Delete note?</span>
+                  <button type="button" id="notes-delete-yes" class="btn btn-danger btn-xs">Yes</button>
+                  <button type="button" id="notes-delete-no" class="btn btn-ghost btn-xs">No</button>
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <!-- Community & Personal Company Tags -->
+          <section class="card">
+            <div class="card-head">
+              <div>
+                <h2 class="card-title">Company Tags</h2>
+                <p class="card-sub" id="company-source-meta">Unofficial • Community-reported</p>
+              </div>
+              <span class="badge badge-muted">Unofficial</span>
+            </div>
+            <div id="community-companies-list" class="chip-grid"></div>
+            <div class="field-block">
+              <span class="field-label">Personal Company Tags (Local)</span>
+              <div id="personal-companies-list" class="chip-grid"></div>
+              <div class="inline-form">
+                <input type="text" id="new-company-input" class="text-input" placeholder="Add personal company tag..." maxlength="32" aria-label="New personal company tag" />
+                <button type="button" id="add-company-btn" class="btn btn-secondary btn-sm">Add</button>
+              </div>
+              <p id="company-feedback" class="feedback-text" aria-live="polite"></p>
+            </div>
+          </section>
+
+          <!-- Related Problems -->
+          <section class="card">
+            <div class="card-head">
+              <h2 class="card-title">Related Problems</h2>
+            </div>
+            <div id="related-list" class="list-stack"></div>
+          </section>
+        </div>
+      </section>
+
+      <!-- TAB 2: DISPLAY & MODES -->
+      <section id="panel-modes" class="tab-panel" role="tabpanel" aria-labelledby="tab-modes" hidden>
+        <!-- Focus Mode -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Focus Mode</h2>
+              <p class="card-sub">Hides distractions while keeping editor, Run, Submit &amp; test cases active.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="focus-mode-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <details class="accordion">
+            <summary>Customize Focus Mode hidden elements</summary>
+            <div id="focus-config-list" class="toggle-list"></div>
+          </details>
+        </section>
+
+        <!-- Spoiler Mode -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Spoiler Mode</h2>
+              <p class="card-sub">Blurs hints, tags, difficulty, and rating until revealed.</p>
+            </div>
+            <label class="switch">
+              <input type="checkbox" id="spoiler-mode-toggle" />
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div class="btn-group compact-row">
+            <button type="button" id="spoiler-reveal-all" class="btn btn-secondary btn-sm">Reveal All</button>
+            <button type="button" id="spoiler-hide-all" class="btn btn-ghost btn-sm">Hide All Again</button>
+          </div>
+          <details class="accordion">
+            <summary>Configure &amp; reveal individual spoilers</summary>
+            <div id="spoiler-config-list" class="toggle-list"></div>
+          </details>
+        </section>
+
+        <!-- Element Visibility Controls -->
+        <section class="card">
+          <div class="card-head">
+            <div>
+              <h2 class="card-title">Element Visibility</h2>
+              <p class="card-sub">Visually show or hide individual LeetCode sections.</p>
+            </div>
+            <button type="button" id="restore-all-btn" class="btn btn-secondary btn-sm">Restore All Elements</button>
+          </div>
+          <div id="visibility-list" class="toggle-list"></div>
+        </section>
+      </section>
+
+      <!-- TAB 3: SAVED & REVISION -->
+      <section id="panel-saved" class="tab-panel" role="tabpanel" aria-labelledby="tab-saved" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Revision Queue</h2>
+            <span class="muted-small">Revisit &amp; Needed help</span>
+          </div>
+          <div id="revision-queue-list" class="list-stack"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Labelled Problems</h2>
+            <select id="saved-label-filter" class="select-input select-sm" aria-label="Filter saved problems by label">
+              <option value="ALL">All Labels</option>
+            </select>
+          </div>
+          <div id="labelled-problems-list" class="list-stack"></div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Manage Custom Labels</h2>
+          </div>
+          <div id="custom-labels-manage" class="chip-grid"></div>
+        </section>
+      </section>
+
+      <!-- TAB 4: DAILY GOAL & STREAK -->
+      <section id="panel-goals" class="tab-panel" role="tabpanel" aria-labelledby="tab-goals" hidden>
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Daily Goal</h2>
+            <button type="button" id="mark-complete-btn" class="btn btn-primary btn-sm">Mark Current Done</button>
+          </div>
+          <div class="goal-progress-wrap">
+            <div class="goal-progress-text">
+              <span>Today: <strong id="goal-today-count">0</strong> / <strong id="goal-target-display">2</strong></span>
+              <span id="goal-pct">0%</span>
+            </div>
+            <div class="progress-track">
+              <div id="goal-progress-bar" class="progress-fill" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <label for="goal-target-preset" class="field-label">Daily Target</label>
+            <div class="inline-form">
+              <select id="goal-target-preset" class="select-input select-sm">
+                <option value="1">1 problem / day</option>
+                <option value="2">2 problems / day</option>
+                <option value="3">3 problems / day</option>
+                <option value="custom">Custom</option>
+              </select>
+              <input type="number" id="goal-target-custom" class="text-input input-xs is-hidden" min="1" max="50" value="4" aria-label="Custom daily target" />
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Local Streak</h2>
+          </div>
+          <div class="stats-grid">
+            <div class="stat-box">
+              <span class="stat-num" id="streak-current">0</span>
+              <span class="stat-label">Current Streak</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num" id="streak-longest">0</span>
+              <span class="stat-label">Longest Streak</span>
+            </div>
+            <div class="stat-box">
+              <span class="stat-num stat-date" id="streak-last">—</span>
+              <span class="stat-label">Last Active</span>
+            </div>
+          </div>
+          <p class="notice-box">Statistics are stored locally in your browser and may not match the official LeetCode streak.</p>
+        </section>
+      </section>
+
+      <!-- TAB 5: SETTINGS -->
+      <section id="panel-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-settings" hidden>
+        <!-- Rating Range Preferences -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Rating-Range Indicator</h2>
+          </div>
+          <div class="form-grid">
+            <label class="form-field">
+              <span>Target Rating</span>
+              <input type="number" id="pref-target-rating" class="text-input" min="800" max="3600" step="50" />
+            </label>
+            <label class="form-field">
+              <span>Comfortable (&le; target +)</span>
+              <input type="number" id="pref-comfort-delta" class="text-input" min="-1000" max="500" step="25" />
+            </label>
+            <label class="form-field">
+              <span>Suitable (&le; target +)</span>
+              <input type="number" id="pref-suitable-delta" class="text-input" min="-500" max="800" step="25" />
+            </label>
+            <label class="form-field">
+              <span>Challenging (&le; target +)</span>
+              <input type="number" id="pref-challenge-delta" class="text-input" min="0" max="1500" step="25" />
+            </label>
+          </div>
+          <button type="button" id="save-rating-prefs-btn" class="btn btn-secondary btn-sm">Save Rating Preferences</button>
+        </section>
+
+        <!-- Keyboard Shortcuts -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Keyboard Shortcuts</h2>
+          </div>
+          <p class="card-sub">Disabled automatically while typing in the code editor or inputs.</p>
+          <div id="shortcuts-list" class="form-stack"></div>
+          <button type="button" id="save-shortcuts-btn" class="btn btn-secondary btn-sm">Save Shortcuts</button>
+        </section>
+
+        <!-- Dataset Cache -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Rating Dataset Cache</h2>
+            <button type="button" id="refresh-dataset-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <p id="cache-status-text" class="muted-small">Checking cache...</p>
+        </section>
+
+        <!-- Data & Reset -->
+        <section class="card">
+          <div class="card-head">
+            <h2 class="card-title">Backup &amp; Reset</h2>
+          </div>
+          <div class="btn-group wrap-group">
+            <button type="button" id="export-data-btn" class="btn btn-secondary btn-sm">Export JSON</button>
+            <label class="btn btn-secondary btn-sm file-btn">
+              Import JSON
+              <input type="file" id="import-data-input" accept="application/json,.json" hidden />
+            </label>
+            <button type="button" id="reset-settings-btn" class="btn btn-ghost btn-sm">Reset Settings</button>
+          </div>
+
+          <div class="danger-zone">
+            <button type="button" id="delete-all-btn" class="btn btn-danger-ghost btn-sm">Delete All Local Data</button>
+            <span id="delete-all-confirm" class="confirm-inline is-hidden">
+              <span>Erase everything?</span>
+              <button type="button" id="delete-all-yes" class="btn btn-danger btn-xs">Confirm</button>
+              <button type="button" id="delete-all-no" class="btn btn-ghost btn-xs">Cancel</button>
+            </span>
+          </div>
+          <p id="settings-feedback" class="feedback-text" aria-live="polite"></p>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="../modules/storage.js"></script>
+  <script src="../modules/rating-service.js"></script>
+  <script src="../modules/timer.js"></script>
+  <script src="../modules/notes.js"></script>
+  <script src="../modules/revision.js"></script>
+  <script src="../modules/labels.js"></script>
+  <script src="../modules/recommendations.js"></script>
+  <script src="../modules/goals.js"></script>
+  <script src="../modules/shortcuts.js"></script>
+  <script src="../modules/company-tags.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -1,0 +1,366 @@
+/* LeetCode Focus+ Content Styles — Integrated LeetCode Capsule & Dark Theme */
+
+.lcfp-hidden {
+  display: none !important;
+}
+
+html.lcfp-focus-active #lcfp-info-bar .lcfp-chip,
+html.lcfp-focus-active #lcfp-info-bar .lcfp-pill-btn:not(.is-active-focus),
+html.lcfp-focus-active #lcfp-bottom-bar {
+  display: none !important;
+}
+
+.lcfp-spoiler-blur {
+  filter: blur(6px) !important;
+  opacity: 0.65 !important;
+  user-select: none !important;
+  cursor: pointer !important;
+  transition: filter 0.18s ease, opacity 0.18s ease !important;
+}
+
+.lcfp-spoiler-blur:hover {
+  filter: blur(3px) !important;
+  opacity: 0.85 !important;
+}
+
+/* Transparent inline capsule row — no big box/square */
+#lcfp-info-bar {
+  --lcfp-text: #262626;
+  --lcfp-muted: #595959;
+  --lcfp-pill-bg: rgba(0, 0, 0, 0.05);
+  --lcfp-pill-hover: rgba(0, 0, 0, 0.09);
+  --lcfp-pill-border: rgba(0, 0, 0, 0.08);
+  --lcfp-accent: #d97706;
+  --lcfp-accent-soft: rgba(255, 161, 22, 0.14);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 2px 0;
+  margin: 6px 0 10px 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: var(--lcfp-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 12px;
+  line-height: 1.25;
+  z-index: 40;
+}
+
+#lcfp-info-bar[data-theme="dark"] {
+  --lcfp-text: #eff1f6;
+  --lcfp-muted: #9ca3af;
+  --lcfp-pill-bg: rgba(255, 255, 255, 0.08);
+  --lcfp-pill-hover: rgba(255, 255, 255, 0.13);
+  --lcfp-pill-border: rgba(255, 255, 255, 0.08);
+  --lcfp-accent: #ffa116;
+  --lcfp-accent-soft: rgba(255, 161, 22, 0.16);
+}
+
+.lcfp-capsule-host {
+  flex-wrap: wrap !important;
+  overflow: visible !important;
+  row-gap: 6px !important;
+  height: auto !important;
+  max-height: none !important;
+}
+
+#lcfp-info-bar.lcfp-inline-row,
+#lcfp-info-bar.lcfp-inline-row .lcfp-bar-cluster,
+#lcfp-info-bar.lcfp-inline-row .lcfp-bar-actions {
+  display: contents;
+}
+
+#lcfp-info-bar.lcfp-floating-fallback {
+  position: fixed;
+  top: 56px;
+  right: 16px;
+  max-width: 560px;
+  padding: 6px 10px;
+  border-radius: 9999px;
+  background: #282828;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  z-index: 9999;
+}
+
+.lcfp-bar-cluster,
+.lcfp-bar-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+/* LeetCode-style rounded capsules */
+.lcfp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--lcfp-pill-bg);
+  border: 1px solid var(--lcfp-pill-border);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lcfp-chip-label {
+  color: var(--lcfp-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.lcfp-chip-value {
+  font-weight: 600;
+}
+
+.lcfp-chip-muted .lcfp-chip-value {
+  color: var(--lcfp-muted);
+  font-weight: 500;
+}
+
+/* Authentic LeetCode Difficulty Colors */
+.lcfp-diff-easy .lcfp-chip-value {
+  color: #00b8a3;
+}
+
+.lcfp-diff-medium .lcfp-chip-value {
+  color: #ffc01e;
+}
+
+.lcfp-diff-hard .lcfp-chip-value {
+  color: #ff375f;
+}
+
+/* Muted Range Badges */
+.lcfp-range-badge {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 9999px;
+}
+
+.lcfp-range-comfortable {
+  background: rgba(0, 184, 163, 0.14);
+  color: #00b8a3;
+}
+
+.lcfp-range-suitable {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--lcfp-text);
+}
+
+.lcfp-range-challenging {
+  background: rgba(255, 192, 30, 0.15);
+  color: #d97706;
+}
+
+.lcfp-range-far-above {
+  background: rgba(255, 55, 95, 0.15);
+  color: #ff375f;
+}
+
+#lcfp-info-bar[data-theme="dark"] .lcfp-range-challenging {
+  color: #ffc01e;
+}
+
+.lcfp-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 9999px;
+  border: 1px solid var(--lcfp-pill-border);
+  background: var(--lcfp-pill-bg);
+  color: var(--lcfp-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.lcfp-pill-btn:hover {
+  background: var(--lcfp-pill-hover);
+}
+
+.lcfp-pill-btn:focus-visible {
+  outline: 2px solid var(--lcfp-accent);
+  outline-offset: 2px;
+}
+
+.lcfp-pill-btn.is-active-focus {
+  background: rgba(255, 161, 22, 0.18);
+  border-color: rgba(255, 161, 22, 0.45);
+  color: var(--lcfp-accent);
+  font-weight: 600;
+}
+
+.lcfp-pill-btn.is-active-spoiler {
+  background: rgba(255, 192, 30, 0.16);
+  border-color: rgba(255, 192, 30, 0.4);
+  color: #ffc01e;
+  font-weight: 600;
+}
+
+.lcfp-timer-pill.is-running {
+  background: rgba(0, 184, 163, 0.15);
+  border-color: rgba(0, 184, 163, 0.38);
+  color: #00b8a3;
+}
+
+#lcfp-focus-indicator {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 9998;
+  padding: 5px 12px;
+  border-radius: 9999px;
+  border: 1px solid rgba(255, 161, 22, 0.35);
+  background: #282828;
+  color: #ffa116;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+#lcfp-focus-indicator:focus-visible {
+  outline: 2px solid #ffa116;
+  outline-offset: 2px;
+}
+
+#lcfp-quick-notes-drawer {
+  position: fixed;
+  bottom: 52px;
+  right: 16px;
+  width: 320px;
+  max-width: calc(100vw - 32px);
+  z-index: 9999;
+  background: #ffffff;
+  color: #262626;
+  border: 1px solid #e5e5e5;
+  border-radius: 10px;
+  padding: 12px;
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.18);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 12px;
+}
+
+#lcfp-quick-notes-drawer[data-theme="dark"] {
+  background: #282828;
+  color: #eff1f6;
+  border-color: rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+}
+
+#lcfp-quick-notes-drawer .lcfp-drawer-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+#lcfp-quick-notes-drawer textarea {
+  width: 100%;
+  min-height: 110px;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #d4d4d4;
+  background: inherit;
+  color: inherit;
+  font-family: inherit;
+  font-size: 12px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+#lcfp-quick-notes-drawer[data-theme="dark"] textarea {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: #1a1a1a;
+}
+
+#lcfp-quick-notes-drawer .lcfp-drawer-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  font-size: 11px;
+  color: #8a8a8e;
+}
+
+/* Bottom-of-description bar (Show Notes, Labels, Submissions) */
+#lcfp-bottom-bar {
+  --lcfp-text: #262626;
+  --lcfp-muted: #595959;
+  --lcfp-pill-bg: rgba(0, 0, 0, 0.05);
+  --lcfp-pill-hover: rgba(0, 0, 0, 0.09);
+  --lcfp-pill-border: rgba(0, 0, 0, 0.08);
+  --lcfp-accent: #d97706;
+  --lcfp-panel-bg: #f7f8fa;
+
+  margin: 14px 0 12px 0;
+  padding-top: 10px;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+  color: var(--lcfp-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  font-size: 12px;
+}
+
+#lcfp-bottom-bar[data-theme="dark"] {
+  --lcfp-text: #eff1f6;
+  --lcfp-muted: #9ca3af;
+  --lcfp-pill-bg: rgba(255, 255, 255, 0.08);
+  --lcfp-pill-hover: rgba(255, 255, 255, 0.13);
+  --lcfp-pill-border: rgba(255, 255, 255, 0.08);
+  --lcfp-accent: #ffa116;
+  --lcfp-panel-bg: #1a1a1a;
+  border-top-color: rgba(255, 255, 255, 0.08);
+}
+
+.lcfp-bottom-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.lcfp-label-pill {
+  background: rgba(255, 161, 22, 0.14);
+  border-color: rgba(255, 161, 22, 0.3);
+  color: var(--lcfp-accent);
+  font-weight: 600;
+}
+
+.lcfp-bottom-notes-panel {
+  margin-top: 8px;
+  padding: 10px;
+  border-radius: 8px;
+  background: var(--lcfp-panel-bg);
+  border: 1px solid var(--lcfp-pill-border);
+}
+
+.lcfp-bottom-notes-textarea {
+  width: 100%;
+  min-height: 90px;
+  padding: 8px;
+  border-radius: 6px;
+  border: 1px solid var(--lcfp-pill-border);
+  background: transparent;
+  color: var(--lcfp-text);
+  font-family: inherit;
+  font-size: 12px;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.lcfp-bottom-notes-foot {
+  margin-top: 5px;
+  display: flex;
+  justify-content: flex-end;
+}

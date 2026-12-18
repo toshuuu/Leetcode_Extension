@@ -1,0 +1,72 @@
+{
+  "manifest_version": 3,
+  "name": "LeetCode Focus+",
+  "version": "1.0.0",
+  "description": "Enhance LeetCode problem-solving with contest ratings, Focus & Spoiler modes, visibility controls, timer, notes, revision tracking, and local goals.",
+  "permissions": [
+    "storage",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "https://leetcode.com/*",
+    "https://leetcode.cn/*",
+    "https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/*"
+  ],
+  "icons": {
+    "16": "assets/icons/icon16.png",
+    "48": "assets/icons/icon48.png",
+    "128": "assets/icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "LeetCode Focus+",
+    "default_icon": {
+      "16": "assets/icons/icon16.png",
+      "48": "assets/icons/icon48.png",
+      "128": "assets/icons/icon128.png"
+    }
+  },
+  "background": {
+    "service_worker": "background/background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://leetcode.com/problems/*",
+        "https://leetcode.cn/problems/*"
+      ],
+      "css": [
+        "content/content.css"
+      ],
+      "js": [
+        "modules/storage.js",
+        "modules/rating-service.js",
+        "modules/timer.js",
+        "modules/notes.js",
+        "modules/revision.js",
+        "modules/labels.js",
+        "modules/recommendations.js",
+        "modules/goals.js",
+        "modules/shortcuts.js",
+        "modules/company-tags.js",
+        "content/navigation.js",
+        "content/element-controller.js",
+        "content/problem-info.js",
+        "content/content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "data/problem-ratings.json",
+        "data/community-company-tags.json"
+      ],
+      "matches": [
+        "https://leetcode.com/*",
+        "https://leetcode.cn/*"
+      ]
+    }
+  ]
+}

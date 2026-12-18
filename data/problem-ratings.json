@@ -1,0 +1,362 @@
+[
+  {
+    "ID": 2418,
+    "Title": "Sort the People",
+    "TitleSlug": "sort-the-people",
+    "Rating": 1245.32,
+    "ContestID_en": "weekly-contest-312",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Hash Table", "String", "Sorting"]
+  },
+  {
+    "ID": 2419,
+    "Title": "Longest Subarray With Maximum Bitwise AND",
+    "TitleSlug": "longest-subarray-with-maximum-bitwise-and",
+    "Rating": 1498.15,
+    "ContestID_en": "weekly-contest-312",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Bit Manipulation", "Brainteaser"]
+  },
+  {
+    "ID": 2420,
+    "Title": "Find All Good Indices",
+    "TitleSlug": "find-all-good-indices",
+    "Rating": 1692.44,
+    "ContestID_en": "weekly-contest-312",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Dynamic Programming", "Prefix Sum"]
+  },
+  {
+    "ID": 2421,
+    "Title": "Number of Good Paths",
+    "TitleSlug": "number-of-good-paths",
+    "Rating": 2445.10,
+    "ContestID_en": "weekly-contest-312",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Array", "Tree", "Union Find", "Graph"]
+  },
+  {
+    "ID": 2461,
+    "Title": "Maximum Sum of Distinct Subarrays With Length K",
+    "TitleSlug": "maximum-sum-of-distinct-subarrays-with-length-k",
+    "Rating": 1553.00,
+    "ContestID_en": "weekly-contest-318",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Hash Table", "Sliding Window"]
+  },
+  {
+    "ID": 2462,
+    "Title": "Total Cost to Hire K Workers",
+    "TitleSlug": "total-cost-to-hire-k-workers",
+    "Rating": 1764.20,
+    "ContestID_en": "weekly-contest-318",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Two Pointers", "Heap (Priority Queue)", "Simulation"]
+  },
+  {
+    "ID": 2558,
+    "Title": "Take Gifts From the Richest Pile",
+    "TitleSlug": "take-gifts-from-the-richest-pile",
+    "Rating": 1277.40,
+    "ContestID_en": "weekly-contest-331",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Heap (Priority Queue)", "Simulation"]
+  },
+  {
+    "ID": 2559,
+    "Title": "Count Vowel Strings in Ranges",
+    "TitleSlug": "count-vowel-strings-in-ranges",
+    "Rating": 1435.75,
+    "ContestID_en": "weekly-contest-331",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "String", "Prefix Sum"]
+  },
+  {
+    "ID": 2560,
+    "Title": "House Robber IV",
+    "TitleSlug": "house-robber-iv",
+    "Rating": 2081.30,
+    "ContestID_en": "weekly-contest-331",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Binary Search"]
+  },
+  {
+    "ID": 2561,
+    "Title": "Rearranging Fruits",
+    "TitleSlug": "rearranging-fruits",
+    "Rating": 2222.55,
+    "ContestID_en": "weekly-contest-331",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Array", "Hash Table", "Greedy", "Sorting"]
+  },
+  {
+    "ID": 2656,
+    "Title": "Maximum Sum With Exactly K Elements",
+    "TitleSlug": "maximum-sum-with-exactly-k-elements",
+    "Rating": 1218.00,
+    "ContestID_en": "biweekly-contest-103",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Greedy"]
+  },
+  {
+    "ID": 2657,
+    "Title": "Find the Prefix Common Array of Two Arrays",
+    "TitleSlug": "find-the-prefix-common-array-of-two-arrays",
+    "Rating": 1358.90,
+    "ContestID_en": "biweekly-contest-103",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Hash Table", "Bit Manipulation"]
+  },
+  {
+    "ID": 2658,
+    "Title": "Maximum Number of Fish in a Grid",
+    "TitleSlug": "maximum-number-of-fish-in-a-grid",
+    "Rating": 1480.60,
+    "ContestID_en": "biweekly-contest-103",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Depth-First Search", "Breadth-First Search", "Union Find", "Matrix"]
+  },
+  {
+    "ID": 2659,
+    "Title": "Make Array Empty",
+    "TitleSlug": "make-array-empty",
+    "Rating": 2281.80,
+    "ContestID_en": "biweekly-contest-103",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Array", "Binary Search", "Greedy", "Binary Indexed Tree", "Segment Tree", "Sorting"]
+  },
+  {
+    "ID": 2760,
+    "Title": "Longest Even Odd Subarray With Threshold",
+    "TitleSlug": "longest-even-odd-subarray-with-threshold",
+    "Rating": 1419.50,
+    "ContestID_en": "weekly-contest-352",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Sliding Window"]
+  },
+  {
+    "ID": 2761,
+    "Title": "Prime Pairs With Target Sum",
+    "TitleSlug": "prime-pairs-with-target-sum",
+    "Rating": 1505.25,
+    "ContestID_en": "weekly-contest-352",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Math", "Enumeration", "Number Theory"]
+  },
+  {
+    "ID": 2762,
+    "Title": "Continuous Subarrays",
+    "TitleSlug": "continuous-subarrays",
+    "Rating": 1845.10,
+    "ContestID_en": "weekly-contest-352",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Queue", "Sliding Window", "Heap (Priority Queue)", "Ordered Set", "Monotonic Queue"]
+  },
+  {
+    "ID": 2763,
+    "Title": "Sum of Imbalance Numbers of All Subarrays",
+    "TitleSlug": "sum-of-imbalance-numbers-of-all-subarrays",
+    "Rating": 2161.40,
+    "ContestID_en": "weekly-contest-352",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Array", "Hash Table", "Ordered Set"]
+  },
+  {
+    "ID": 2848,
+    "Title": "Points That Intersect With Cars",
+    "TitleSlug": "points-that-intersect-with-cars",
+    "Rating": 1229.80,
+    "ContestID_en": "weekly-contest-362",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Hash Table", "Prefix Sum"]
+  },
+  {
+    "ID": 2849,
+    "Title": "Determine if a Cell Is Reachable at a Given Time",
+    "TitleSlug": "determine-if-a-cell-is-reachable-at-a-given-time",
+    "Rating": 1507.90,
+    "ContestID_en": "weekly-contest-362",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Math"]
+  },
+  {
+    "ID": 2850,
+    "Title": "Minimum Moves to Spread Stones Over Grid",
+    "TitleSlug": "minimum-moves-to-spread-stones-over-grid",
+    "Rating": 1957.60,
+    "ContestID_en": "weekly-contest-362",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Dynamic Programming", "Breadth-First Search", "Matrix"]
+  },
+  {
+    "ID": 2851,
+    "Title": "String Transformation",
+    "TitleSlug": "string-transformation",
+    "Rating": 2858.40,
+    "ContestID_en": "weekly-contest-362",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Math", "String", "Dynamic Programming", "String Matching"]
+  },
+  {
+    "ID": 2956,
+    "Title": "Find Common Elements Between Two Arrays",
+    "TitleSlug": "find-common-elements-between-two-arrays",
+    "Rating": 1192.30,
+    "ContestID_en": "biweekly-contest-119",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Hash Table"]
+  },
+  {
+    "ID": 2957,
+    "Title": "Remove Adjacent Almost-Equal Characters",
+    "TitleSlug": "remove-adjacent-almost-equal-characters",
+    "Rating": 1447.20,
+    "ContestID_en": "biweekly-contest-119",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["String", "Dynamic Programming", "Greedy"]
+  },
+  {
+    "ID": 2958,
+    "Title": "Length of Longest Subarray With at Most K Frequency",
+    "TitleSlug": "length-of-longest-subarray-with-at-most-k-frequency",
+    "Rating": 1535.40,
+    "ContestID_en": "biweekly-contest-119",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Hash Table", "Sliding Window"]
+  },
+  {
+    "ID": 2959,
+    "Title": "Number of Possible Sets of Closing Branches",
+    "TitleSlug": "number-of-possible-sets-of-closing-branches",
+    "Rating": 2253.70,
+    "ContestID_en": "biweekly-contest-119",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Bit Manipulation", "Graph", "Heap (Priority Queue)", "Enumeration", "Shortest Path"]
+  },
+  {
+    "ID": 3005,
+    "Title": "Count Elements With Maximum Frequency",
+    "TitleSlug": "count-elements-with-maximum-frequency",
+    "Rating": 1168.50,
+    "ContestID_en": "weekly-contest-380",
+    "ProblemIndex": "Q1",
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Hash Table", "Counting"]
+  },
+  {
+    "ID": 3006,
+    "Title": "Find Beautiful Indices in the Given Array I",
+    "TitleSlug": "find-beautiful-indices-in-the-given-array-i",
+    "Rating": 1502.10,
+    "ContestID_en": "weekly-contest-380",
+    "ProblemIndex": "Q2",
+    "Difficulty": "Medium",
+    "TopicTags": ["Two Pointers", "String", "Binary Search", "Rolling Hash", "String Matching", "Hash Function"]
+  },
+  {
+    "ID": 3007,
+    "Title": "Maximum Number That Sum of the Prices Is Less Than or Equal to K",
+    "TitleSlug": "maximum-number-that-sum-of-the-prices-is-less-than-or-equal-to-k",
+    "Rating": 2037.80,
+    "ContestID_en": "weekly-contest-380",
+    "ProblemIndex": "Q3",
+    "Difficulty": "Medium",
+    "TopicTags": ["Binary Search", "Dynamic Programming", "Bit Manipulation"]
+  },
+  {
+    "ID": 3008,
+    "Title": "Find Beautiful Indices in the Given Array II",
+    "TitleSlug": "find-beautiful-indices-in-the-given-array-ii",
+    "Rating": 2016.40,
+    "ContestID_en": "weekly-contest-380",
+    "ProblemIndex": "Q4",
+    "Difficulty": "Hard",
+    "TopicTags": ["Two Pointers", "String", "Binary Search", "Rolling Hash", "String Matching", "Hash Function"]
+  },
+  {
+    "ID": 1,
+    "Title": "Two Sum",
+    "TitleSlug": "two-sum",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Hash Table"]
+  },
+  {
+    "ID": 3,
+    "Title": "Longest Substring Without Repeating Characters",
+    "TitleSlug": "longest-substring-without-repeating-characters",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Medium",
+    "TopicTags": ["Hash Table", "String", "Sliding Window"]
+  },
+  {
+    "ID": 15,
+    "Title": "3Sum",
+    "TitleSlug": "3sum",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Two Pointers", "Sorting"]
+  },
+  {
+    "ID": 53,
+    "Title": "Maximum Subarray",
+    "TitleSlug": "maximum-subarray",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Divide and Conquer", "Dynamic Programming"]
+  },
+  {
+    "ID": 121,
+    "Title": "Best Time to Buy and Sell Stock",
+    "TitleSlug": "best-time-to-buy-and-sell-stock",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Easy",
+    "TopicTags": ["Array", "Dynamic Programming"]
+  },
+  {
+    "ID": 200,
+    "Title": "Number of Islands",
+    "TitleSlug": "number-of-islands",
+    "Rating": null,
+    "ContestID_en": null,
+    "ProblemIndex": null,
+    "Difficulty": "Medium",
+    "TopicTags": ["Array", "Depth-First Search", "Breadth-First Search", "Union Find", "Matrix"]
+  }
+]
