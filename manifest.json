@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "LeetCode Focus+",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Practice on LeetCode with focus controls, ratings, a timer, notes, company insights and local revision goals.",
   "permissions": [
     "storage",
