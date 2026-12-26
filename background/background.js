@@ -1,6 +1,8 @@
 'use strict';
 
-importScripts('../modules/storage.js', '../modules/rating-service.js', '../modules/notes.js');
+if (typeof importScripts === 'function') {
+  importScripts('../modules/storage.js', '../modules/rating-service.js', '../modules/notes.js');
+}
 const { RatingService, Storage: store, Notes } = globalThis.LCFocusPlus;
 let pendingRefresh;
 let retryAt = 0;
