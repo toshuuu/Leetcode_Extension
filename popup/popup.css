@@ -652,6 +652,11 @@ dialog code {
   border-radius: 10px;
   border: 1px solid var(--line);
 }
+#bmc-link {
+  width: 100%;
+  text-decoration: none;
+  margin-bottom: 4px;
+}
 #contest-suggested-min {
   width: 72px;
 }

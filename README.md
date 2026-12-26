@@ -87,3 +87,9 @@ All shortcuts can be customized in **Settings → Keyboard Shortcuts**:
   - `storage` — Persist settings and per-problem data locally.
   - `activeTab` — Communicate with the active LeetCode tab when you open the popup.
   - `https://raw.githubusercontent.com/*` — Optional refresh of public Zerotrac problem ratings.
+
+---
+
+## Support
+
+If LeetCode Focus+ helps your practice or contest prep, you can support development at [Buy Me a Coffee](https://buymeacoffee.com/toshuuu).
