@@ -405,7 +405,7 @@
     const stats = pageStats || (currentSlug ? await LCFP.Contest.getStats(currentSlug) : LCFP.Contest.emptyStats());
     const { pathname, search } = currentUrlParts();
     const contestActive = LCFP.Contest.isContestActive(currentSettings, pathname, search);
-    if (!contestActive && (!stats || stats.shifts === 0)) {
+    if (!contestActive) {
       row.classList.add('is-hidden');
       return;
     }
@@ -866,12 +866,19 @@
       renderContestStats(null, currentRatingInfo);
     });
 
-    $('contest-reset-shifts-btn').addEventListener('click', async () => {
-      if (!currentSlug || !LCFP.Contest) return;
+    async function resetCurrentQuestionShifts() {
+      if (!LCFP.Contest) return;
+      if (!currentSlug) {
+        notify('Open a problem page to reset its shifts.');
+        return;
+      }
       const reset = await LCFP.Contest.resetStats(currentSlug);
       renderContestStats(reset, currentRatingInfo);
       notify('Shift count reset for this question.');
-    });
+    }
+
+    $('contest-reset-shifts-btn').addEventListener('click', resetCurrentQuestionShifts);
+    $('settings-reset-shifts-btn').addEventListener('click', resetCurrentQuestionShifts);
 
     // Restore All Elements
     $('restore-all-btn').addEventListener('click', async () => {

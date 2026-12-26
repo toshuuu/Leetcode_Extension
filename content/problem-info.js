@@ -182,7 +182,7 @@
     }
     left.appendChild(contestWrap);
 
-    if (contestActive || (contestStats && contestStats.shifts > 0)) {
+    if (contestActive) {
       const shifts = contestStats ? contestStats.shifts : 0;
       const shiftChip = createEl(
         'div',
