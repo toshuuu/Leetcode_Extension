@@ -57,6 +57,7 @@
   let activeTabId = null;
   let currentSlug = null;
   let currentMeta = { title: '', difficulty: null, rating: null, topicTags: [] };
+  let currentRatingInfo = null;
   let currentSettings = null;
   let revealedSpoilers = [];
   let timerTick = null;
@@ -348,6 +349,7 @@
           : [];
 
     currentMeta = { title, difficulty, rating, topicTags };
+    currentRatingInfo = ratingInfo || null;
 
     $('prob-title').textContent = title;
     const sub = pageCtx?.submission;
