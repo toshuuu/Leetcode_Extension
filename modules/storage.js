@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   const DEFAULT_VISIBILITY = {
@@ -60,6 +61,12 @@
     autoStart: false
   };
 
+  const DEFAULT_CONTEST_CONFIG = {
+    enabled: false,
+    autoOnContestRoutes: true,
+    suggestedMinutes: 20
+  };
+
   const DEFAULT_GOALS = {
     dailyTarget: 2,
     completedByDate: {},
@@ -80,11 +87,13 @@
   const DEFAULT_CUSTOM_LABELS = ['Important', 'Interview', 'Tricky', 'Favorite', 'Must Do', 'Edge Cases'];
 
   const DEFAULT_SETTINGS = {
+    companyInsights: true,
     visibility: { ...DEFAULT_VISIBILITY },
     focusMode: { ...DEFAULT_FOCUS_CONFIG },
     spoilerMode: { ...DEFAULT_SPOILER_CONFIG },
     ratingPrefs: { ...DEFAULT_RATING_PREFS },
     timerSettings: { ...DEFAULT_TIMER_SETTINGS },
+    contestMode: { ...DEFAULT_CONTEST_CONFIG },
     shortcuts: { ...DEFAULT_SHORTCUTS }
   };
 
@@ -98,7 +107,8 @@
     GOALS: 'lcfp_goals',
     PROBLEM_META: 'lcfp_problem_meta',
     RATING_CACHE: 'lcfp_rating_cache',
-    PERSONAL_COMPANIES: 'lcfp_personal_companies'
+    PERSONAL_COMPANIES: 'lcfp_personal_companies',
+    CONTEST_STATS: 'lcfp_contest_stats'
   };
 
   function deepClone(obj) {
@@ -109,6 +119,8 @@
     if (!current || typeof current !== 'object' || Array.isArray(current)) {
       return deepClone(defaults);
     }
+    // Empty dictionaries (goal history) have dynamic keys, unlike settings.
+    if (!Object.keys(defaults).length) return deepClone(current);
     const result = deepClone(defaults);
     for (const key of Object.keys(defaults)) {
       if (Object.prototype.hasOwnProperty.call(current, key)) {
@@ -184,7 +196,14 @@
     return mergeDefaults(DEFAULT_SETTINGS, res[STORAGE_KEYS.SETTINGS]);
   }
 
-  async function saveSettings(partialOrFull) {
+  let pending = Promise.resolve();
+  function saveSettings(patch) {
+    const operation = pending.then(() => writeSettings(patch));
+    pending = operation.catch(() => undefined);
+    return operation;
+  }
+
+  async function writeSettings(partialOrFull) {
     const current = await getSettings();
     const updated = mergeDefaults(DEFAULT_SETTINGS, {
       ...current,
@@ -194,6 +213,7 @@
       spoilerMode: { ...current.spoilerMode, ...(partialOrFull.spoilerMode || {}) },
       ratingPrefs: { ...current.ratingPrefs, ...(partialOrFull.ratingPrefs || {}) },
       timerSettings: { ...current.timerSettings, ...(partialOrFull.timerSettings || {}) },
+      contestMode: { ...current.contestMode, ...(partialOrFull.contestMode || {}) },
       shortcuts: { ...current.shortcuts, ...(partialOrFull.shortcuts || {}) }
     });
     await storageSet({ [STORAGE_KEYS.SETTINGS]: updated });
@@ -239,7 +259,8 @@
       STORAGE_KEYS.TIMERS,
       STORAGE_KEYS.GOALS,
       STORAGE_KEYS.PROBLEM_META,
-      STORAGE_KEYS.PERSONAL_COMPANIES
+      STORAGE_KEYS.PERSONAL_COMPANIES,
+      STORAGE_KEYS.CONTEST_STATS
     ];
     const data = await storageGet(keys);
     return {
@@ -257,7 +278,8 @@
         timers: data[STORAGE_KEYS.TIMERS] || {},
         goals: mergeDefaults(DEFAULT_GOALS, data[STORAGE_KEYS.GOALS]),
         problemMeta: data[STORAGE_KEYS.PROBLEM_META] || {},
-        personalCompanies: data[STORAGE_KEYS.PERSONAL_COMPANIES] || {}
+        personalCompanies: data[STORAGE_KEYS.PERSONAL_COMPANIES] || {},
+        contestStats: data[STORAGE_KEYS.CONTEST_STATS] || {}
       }
     };
   }
@@ -266,7 +288,7 @@
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
       return { valid: false, error: 'Root JSON must be an object.' };
     }
-    if (payload.app !== 'LeetCode Focus+' || typeof payload.schemaVersion !== 'number') {
+    if (payload.app !== 'LeetCode Focus+' || payload.schemaVersion !== 1) {
       return { valid: false, error: 'Missing or invalid LeetCode Focus+ export header.' };
     }
     if (!payload.data || typeof payload.data !== 'object' || Array.isArray(payload.data)) {
@@ -274,16 +296,88 @@
     }
 
     const d = payload.data;
-    const objectFields = ['settings', 'notes', 'revision', 'labels', 'timers', 'goals', 'problemMeta'];
+    const objectFields = [
+      'settings',
+      'notes',
+      'revision',
+      'labels',
+      'timers',
+      'goals',
+      'problemMeta',
+      'personalCompanies',
+      'contestStats'
+    ];
     for (const field of objectFields) {
-      if (d[field] !== undefined && (typeof d[field] !== 'object' || d[field] === null || Array.isArray(d[field]))) {
+      if (d[field] === undefined && (field === 'personalCompanies' || field === 'contestStats')) continue;
+      if (typeof d[field] !== 'object' || d[field] === null || Array.isArray(d[field])) {
         return { valid: false, error: `Invalid "${field}" format: expected an object.` };
       }
     }
-    if (d.customLabels !== undefined && (!Array.isArray(d.customLabels) || !d.customLabels.every((x) => typeof x === 'string'))) {
-      return { valid: false, error: 'Invalid "customLabels" format: expected an array of strings.' };
+    const strings = (list, limit) =>
+      Array.isArray(list) && list.every((x) => typeof x === 'string' && x.trim() && x.length <= limit);
+    const slug = (x) => typeof x === 'string' && /^[a-z0-9-]{1,256}$/.test(x) && x !== 'constructor';
+    const valid = {
+      notes: (x) => typeof x.content === 'string',
+      labels: (x) => strings(x.labels, 24),
+      personalCompanies: (x) => strings(x, 32),
+      revision: (x) =>
+        ['solved_confidently', 'needed_help', 'revisit', 'could_not_solve', 'not_attempted'].includes(
+          x.status
+        ),
+      timers: (x) =>
+        typeof x.running === 'boolean' &&
+        Number.isFinite(x.elapsedMs) &&
+        x.elapsedMs >= 0 &&
+        (!x.running || Number.isFinite(x.startedAt)),
+      problemMeta: (x) => !x.topicTags || strings(x.topicTags, 128),
+      contestStats: (x) =>
+        Number.isInteger(x.shifts) &&
+        x.shifts >= 0 &&
+        Number.isFinite(x.awayMs) &&
+        x.awayMs >= 0
+    };
+    for (const [name, test] of Object.entries(valid)) {
+      for (const [key, entry] of Object.entries(d[name] || {})) {
+        if (
+          !slug(key) ||
+          !entry ||
+          typeof entry !== 'object' ||
+          (name !== 'personalCompanies' && Array.isArray(entry)) ||
+          (entry.title != null && typeof entry.title !== 'string') ||
+          (entry.difficulty != null && !['Easy', 'Medium', 'Hard'].includes(entry.difficulty)) ||
+          !test(entry)
+        ) {
+          return { valid: false, error: 'Invalid entry in ' + name };
+        }
+      }
     }
-
+    const history = d.goals.completedByDate;
+    if (
+      (d.goals.lastActiveDate != null && typeof d.goals.lastActiveDate !== 'string') ||
+      (d.goals.longestStreak != null && !Number.isSafeInteger(d.goals.longestStreak)) ||
+      Object.values(d.settings.shortcuts || {}).some((x) => typeof x !== 'string' || x.length > 60) ||
+      Object.values(d.settings.ratingPrefs || {}).some((x) => !Number.isFinite(x))
+    )
+      return { valid: false, error: 'Invalid goals or preferences.' };
+    if (
+      !strings(d.customLabels, 24) ||
+      !Number.isInteger(d.goals.dailyTarget) ||
+      d.goals.dailyTarget < 1 ||
+      d.goals.dailyTarget > 50 ||
+      !history ||
+      typeof history !== 'object' ||
+      Array.isArray(history) ||
+      Object.entries(history).some(
+        ([day, items]) =>
+          !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+          !Number.isFinite(Date.parse(day)) ||
+          !Array.isArray(items) ||
+          !items.every(slug) ||
+          new Set(items).size !== items.length
+      )
+    ) {
+      return { valid: false, error: 'Invalid custom labels or goal history.' };
+    }
     return { valid: true };
   }
 
@@ -306,13 +400,15 @@
       [STORAGE_KEYS.NOTES]: d.notes || {},
       [STORAGE_KEYS.REVISION]: d.revision || {},
       [STORAGE_KEYS.LABELS]: d.labels || {},
-      [STORAGE_KEYS.CUSTOM_LABELS]: d.customLabels && d.customLabels.length
-        ? Array.from(new Set(d.customLabels.map((s) => s.trim()).filter(Boolean)))
-        : deepClone(DEFAULT_CUSTOM_LABELS),
+      [STORAGE_KEYS.CUSTOM_LABELS]:
+        d.customLabels && d.customLabels.length
+          ? Array.from(new Set(d.customLabels.map((s) => s.trim()).filter(Boolean)))
+          : deepClone(DEFAULT_CUSTOM_LABELS),
       [STORAGE_KEYS.TIMERS]: d.timers || {},
       [STORAGE_KEYS.GOALS]: mergeDefaults(DEFAULT_GOALS, d.goals),
       [STORAGE_KEYS.PROBLEM_META]: d.problemMeta || {},
-      [STORAGE_KEYS.PERSONAL_COMPANIES]: d.personalCompanies || {}
+      [STORAGE_KEYS.PERSONAL_COMPANIES]: d.personalCompanies || {},
+      [STORAGE_KEYS.CONTEST_STATS]: d.contestStats || {}
     };
 
     await storageSet(toWrite);
@@ -326,6 +422,7 @@
     DEFAULT_SPOILER_CONFIG,
     DEFAULT_RATING_PREFS,
     DEFAULT_TIMER_SETTINGS,
+    DEFAULT_CONTEST_CONFIG,
     DEFAULT_GOALS,
     DEFAULT_SHORTCUTS,
     DEFAULT_CUSTOM_LABELS,

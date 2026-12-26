@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   function formatDuration(ms) {

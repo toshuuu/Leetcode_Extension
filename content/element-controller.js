@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   const revealedSpoilers = new Set();
@@ -8,11 +9,16 @@
   function isProtectedEditorOrAction(el) {
     if (!el || el.nodeType !== 1) return false;
     if (
+      el.closest('.monaco-editor, #editor, #lcfp-bottom-bar, #lcfp-quick-notes-drawer') ||
       el.id === 'lcfp-info-bar' ||
       el.querySelector('#lcfp-info-bar') ||
       el.classList.contains('lcfp-capsule-host') ||
-      el.matches('.monaco-editor, #editor, [data-e2e-locator="console-run-button"], [data-e2e-locator="console-submit-button"]') ||
-      el.querySelector('.monaco-editor, #editor, [data-e2e-locator="console-run-button"], [data-e2e-locator="console-submit-button"]')
+      el.matches(
+        '.monaco-editor, #editor, [data-e2e-locator="console-run-button"], [data-e2e-locator="console-submit-button"]'
+      ) ||
+      el.querySelector(
+        '.monaco-editor, #editor, [data-e2e-locator="console-run-button"], [data-e2e-locator="console-submit-button"]'
+      )
     ) {
       return true;
     }
@@ -69,8 +75,10 @@
         const parent = target.parentElement;
         if (isProtectedEditorOrAction(parent)) break;
         if (
-          parent.matches('[role="tab"], .flexlayout__tab_button, [data-headlessui-state], .border-b, .rounded-lg') ||
-          (parent.children.length <= 2)
+          parent.matches(
+            '[role="tab"], .flexlayout__tab_button, [data-headlessui-state], .border-b, .rounded-lg'
+          ) ||
+          parent.children.length <= 2
         ) {
           target = parent;
         } else {
@@ -86,14 +94,16 @@
 
   function findTopicTagsElements() {
     const results = new Set();
-    document.querySelectorAll('a[href^="/tag/"], [data-cy="topic-tag"], [class*="topic-tag"]').forEach((el) => {
-      if (el.closest('#lcfp-info-bar') || isProtectedEditorOrAction(el)) return;
-      results.add(el);
-      const container = el.closest('[data-headlessui-state]') || el.parentElement;
-      if (container && !container.closest('#lcfp-info-bar') && !isProtectedEditorOrAction(container)) {
-        results.add(container);
-      }
-    });
+    document
+      .querySelectorAll('a[href^="/tag/"], [data-cy="topic-tag"], [class*="topic-tag"]')
+      .forEach((el) => {
+        if (el.closest('#lcfp-info-bar') || isProtectedEditorOrAction(el)) return;
+        results.add(el);
+        const container = el.closest('[data-headlessui-state]') || el.parentElement;
+        if (container && !container.closest('#lcfp-info-bar') && !isProtectedEditorOrAction(container)) {
+          results.add(container);
+        }
+      });
     // Also catch LeetCode's "Topics" pill button and collapsible "Topics" accordion header/body
     findByTextHeading(['Topics', 'Related Topics'], { exact: true, maxContainerDepth: 3 }).forEach((el) => {
       if (!el.closest('#lcfp-info-bar') && !isProtectedEditorOrAction(el)) {
@@ -111,7 +121,11 @@
       const txt = (el.textContent || '').trim();
       if (/^Acceptance Rate$/i.test(txt) || /^\d+(\.\d+)?%$/.test(txt)) {
         const container = el.parentElement;
-        if (container && /Acceptance/i.test(container.textContent || '') && !isProtectedEditorOrAction(container)) {
+        if (
+          container &&
+          /Acceptance/i.test(container.textContent || '') &&
+          !isProtectedEditorOrAction(container)
+        ) {
           results.add(container);
         }
       }
@@ -126,7 +140,8 @@
       if (el.closest('#lcfp-info-bar') || el.children.length > 2) continue;
       const txt = (el.textContent || '').trim();
       if (/^Hint(\s+\d+)?$/i.test(txt)) {
-        const container = el.closest('[data-headlessui-state]') || el.closest('.border-b') || el.parentElement;
+        const container =
+          el.closest('[data-headlessui-state]') || el.closest('.border-b') || el.parentElement;
         if (container && !isProtectedEditorOrAction(container)) {
           results.add(container);
         }
@@ -137,9 +152,13 @@
 
   function findEditorialElements() {
     const results = new Set();
-    document.querySelectorAll('#editorial_tab, #solutions_tab, [data-layout-path*="editorial"], [data-layout-path*="solution"]').forEach((el) => {
-      if (!isProtectedEditorOrAction(el)) results.add(el);
-    });
+    document
+      .querySelectorAll(
+        '#editorial_tab, #solutions_tab, [data-layout-path*="editorial"], [data-layout-path*="solution"]'
+      )
+      .forEach((el) => {
+        if (!isProtectedEditorOrAction(el)) results.add(el);
+      });
     findByTextHeading(['Editorial', 'Solutions'], { exact: true, maxContainerDepth: 2 }).forEach((el) => {
       const tab = el.closest('.flexlayout__tab_button') || el.closest('[role="tab"]') || el;
       if (!isProtectedEditorOrAction(tab)) results.add(tab);
@@ -162,7 +181,9 @@
 
   function findSimilarQuestionsElements() {
     const results = new Set();
-    findByTextHeading(['Similar Questions'], { exact: true, maxContainerDepth: 2 }).forEach((el) => results.add(el));
+    findByTextHeading(['Similar Questions'], { exact: true, maxContainerDepth: 2 }).forEach((el) =>
+      results.add(el)
+    );
     return Array.from(results);
   }
 
@@ -181,38 +202,23 @@
       }
     }
 
-    // Also hide the Premium Debugger button (to the left of the Run button)
-    const runBtn = document.querySelector('[data-e2e-locator="console-run-button"]');
-    if (runBtn && runBtn.parentElement) {
-      const siblings = Array.from(runBtn.parentElement.children);
-      for (const sib of siblings) {
-        if (sib === runBtn || isProtectedEditorOrAction(sib)) continue;
-        const aria = (sib.getAttribute('aria-label') || '').toLowerCase();
-        const title = (sib.getAttribute('title') || '').toLowerCase();
-        const hasBugSvg = Boolean(sib.querySelector('svg[data-icon="bug"], svg[class*="bug"], path[d*="M19"]'));
-        if (aria.includes('debug') || title.includes('debug') || hasBugSvg || sib.matches('[data-e2e-locator*="debug"]')) {
-          results.add(sib);
-        }
-      }
-    }
-    document.querySelectorAll('[data-e2e-locator*="debug"], button[aria-label*="Debug" i]').forEach((el) => {
-      if (!isProtectedEditorOrAction(el)) results.add(el);
-    });
-
     return Array.from(results);
   }
 
   function findNavbarExtrasElements() {
     const results = new Set();
-    const nav = document.querySelector('nav') || document.querySelector('#ide-top-btns')?.closest('div[class*="h-"]');
+    const nav =
+      document.querySelector('nav') || document.querySelector('#ide-top-btns')?.closest('div[class*="h-"]');
     if (!nav) return [];
 
     // Hide Premium upsell, notifications, streak, promo icons, and top-nav distractions
-    nav.querySelectorAll(
-      'a[href*="/subscribe"], [data-e2e-locator*="notification"], [data-e2e-locator*="streak"], [aria-label*="Notification"], [aria-label*="Streak"], [aria-label*="Premium"], [aria-label*="Daily Question"]'
-    ).forEach((el) => {
-      if (!isProtectedEditorOrAction(el)) results.add(el);
-    });
+    nav
+      .querySelectorAll(
+        'a[href*="/subscribe"], [data-e2e-locator*="notification"], [data-e2e-locator*="streak"], [aria-label*="Notification"], [aria-label*="Streak"], [aria-label*="Premium"], [aria-label*="Daily Question"]'
+      )
+      .forEach((el) => {
+        if (!isProtectedEditorOrAction(el)) results.add(el);
+      });
 
     // Also hide the right-side utility cluster (promo tree, grid, bell, streak, timer, avatar, Premium) and center AI/Note buttons in the top navbar
     const navChildren = Array.from(nav.children);
@@ -317,7 +323,8 @@
       const hide = shouldHide(visKey, focusKey);
       const blur = !hide && spoilerKey && shouldBlur(spoilerKey);
 
-      for (const el of elements) {
+      if (!hide && !blur) return;
+      for (const el of typeof elements === 'function' ? elements() : elements) {
         if (!el || isProtectedEditorOrAction(el)) continue;
         if (hide) {
           el.classList.add('lcfp-hidden');
@@ -329,14 +336,19 @@
     };
 
     // 1. Page DOM elements
-    applyToElements(findDifficultyElements(), 'difficulty', 'hideDifficulty', 'difficulty');
-    applyToElements(findTopicTagsElements(), 'topicTags', 'hideTopicTags', 'topicTags');
-    applyToElements(findAcceptanceRateElements(), 'acceptanceRate', 'hideAcceptanceRate', 'acceptanceRate');
-    applyToElements(findHintsElements(), 'hints', 'hideHints', 'hints');
-    applyToElements(findEditorialElements(), 'editorial', 'hideEditorial', 'editorial');
-    applyToElements(findDiscussionElements(), 'discussion', 'hideDiscussion', null);
-    applyToElements(findSimilarQuestionsElements(), 'similarQuestions', 'hideSimilarQuestions', 'similarQuestions');
-    applyToElements(findPremiumCompanyElements(), 'premiumCompanies', 'hidePremiumCompanies', null);
+    applyToElements(findDifficultyElements, 'difficulty', 'hideDifficulty', 'difficulty');
+    applyToElements(findTopicTagsElements, 'topicTags', 'hideTopicTags', 'topicTags');
+    applyToElements(findAcceptanceRateElements, 'acceptanceRate', 'hideAcceptanceRate', 'acceptanceRate');
+    applyToElements(findHintsElements, 'hints', 'hideHints', 'hints');
+    applyToElements(findEditorialElements, 'editorial', 'hideEditorial', 'editorial');
+    applyToElements(findDiscussionElements, 'discussion', 'hideDiscussion', null);
+    applyToElements(
+      findSimilarQuestionsElements,
+      'similarQuestions',
+      'hideSimilarQuestions',
+      'similarQuestions'
+    );
+    applyToElements(findPremiumCompanyElements, 'premiumCompanies', 'hidePremiumCompanies', null);
 
     if (focusEnabled && focus.hideNavbarExtras) {
       for (const el of findNavbarExtrasElements()) {
@@ -351,7 +363,7 @@
     if (desc && !isProtectedEditorOrAction(desc)) {
       if (vis.description === false) {
         desc.classList.add('lcfp-hidden');
-      } else {
+      } else if (shouldHide('examples', 'hideExamples') || shouldHide('constraints', 'hideConstraints')) {
         const { examples, constraints } = tagExamplesAndConstraints();
         applyToElements(examples, 'examples', 'hideExamples', null);
         applyToElements(constraints, 'constraints', 'hideConstraints', null);
@@ -377,9 +389,11 @@
   }
 
   function revealAllSpoilers() {
-    ['difficulty', 'rating', 'topicTags', 'acceptanceRate', 'hints', 'editorial', 'similarQuestions'].forEach((k) => {
-      revealedSpoilers.add(k);
-    });
+    ['difficulty', 'rating', 'topicTags', 'acceptanceRate', 'hints', 'editorial', 'similarQuestions'].forEach(
+      (k) => {
+        revealedSpoilers.add(k);
+      }
+    );
   }
 
   function hideAllSpoilersAgain() {
@@ -395,6 +409,7 @@
   }
 
   LCFP.ElementController = {
+    clearAllClasses,
     applyVisibilityAndModes,
     revealSpoiler,
     revealAllSpoilers,

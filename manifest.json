@@ -1,21 +1,20 @@
 {
   "manifest_version": 3,
   "name": "LeetCode Focus+",
-  "version": "1.0.0",
-  "description": "Enhance LeetCode problem-solving with contest ratings, Focus & Spoiler modes, visibility controls, timer, notes, revision tracking, and local goals.",
+  "version": "1.1.0",
+  "description": "Practice on LeetCode with focus controls, ratings, a timer, notes, company insights and local revision goals.",
   "permissions": [
     "storage",
     "activeTab"
   ],
   "host_permissions": [
-    "https://leetcode.com/*",
-    "https://leetcode.cn/*",
-    "https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/*"
+    "https://raw.githubusercontent.com/*"
   ],
   "icons": {
     "16": "assets/icons/icon16.png",
     "48": "assets/icons/icon48.png",
-    "128": "assets/icons/icon128.png"
+    "128": "assets/icons/icon128.png",
+    "32": "assets/icons/icon32.png"
   },
   "action": {
     "default_popup": "popup/popup.html",
@@ -23,7 +22,8 @@
     "default_icon": {
       "16": "assets/icons/icon16.png",
       "48": "assets/icons/icon48.png",
-      "128": "assets/icons/icon128.png"
+      "128": "assets/icons/icon128.png",
+      "32": "assets/icons/icon32.png"
     }
   },
   "background": {
@@ -33,7 +33,11 @@
     {
       "matches": [
         "https://leetcode.com/problems/*",
-        "https://leetcode.cn/problems/*"
+        "https://leetcode.cn/problems/*",
+        "https://leetcode.com/contest/*/problems/*",
+        "https://leetcode.cn/contest/*/problems/*",
+        "https://leetcode.com/virtual-contest/*/problems/*",
+        "https://leetcode.cn/virtual-contest/*/problems/*"
       ],
       "css": [
         "content/content.css"
@@ -42,13 +46,11 @@
         "modules/storage.js",
         "modules/rating-service.js",
         "modules/timer.js",
+        "modules/contest.js",
         "modules/notes.js",
-        "modules/revision.js",
         "modules/labels.js",
-        "modules/recommendations.js",
-        "modules/goals.js",
         "modules/shortcuts.js",
-        "modules/company-tags.js",
+        "modules/submission-summary.js",
         "content/navigation.js",
         "content/element-controller.js",
         "content/problem-info.js",
@@ -60,13 +62,15 @@
   "web_accessible_resources": [
     {
       "resources": [
-        "data/problem-ratings.json",
-        "data/community-company-tags.json"
+        "data/problem-ratings.json"
       ],
       "matches": [
         "https://leetcode.com/*",
         "https://leetcode.cn/*"
       ]
     }
-  ]
+  ],
+  "content_security_policy": {
+    "extension_pages": "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; connect-src 'self' https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/main/data.json"
+  }
 }

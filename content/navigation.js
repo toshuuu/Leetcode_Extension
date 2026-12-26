@@ -1,15 +1,39 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   function extractProblemSlug(pathname) {
     const path = pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
-    const match = path.match(/^\/problems\/([a-z0-9-]+)(?:\/|$)/i);
+    const match = path.match(
+      /^\/(?:(?:virtual-)?contest\/[^/]+\/(?:virtual\/)?)?problems\/([a-z0-9-]+)(?:\/|$)/i
+    );
     if (!match) return null;
     const slug = match[1].toLowerCase();
-    if (slug === 'all' || slug === 'tag') return null;
+    if (slug === 'all' || slug === 'tag' || slug === 'constructor' || slug.length > 256) return null;
     return slug;
+  }
+
+  function isContestRoute(pathname, search) {
+    const path = pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
+    const query = search !== undefined ? search : typeof window !== 'undefined' ? window.location.search : '';
+    if (
+      /^\/(?:virtual-)?contest\/[^/]+\/(?:virtual\/)?problems\/[a-z0-9-]+(?:\/|$)/i.test(path)
+    ) {
+      return true;
+    }
+    return /^\/problems\/[a-z0-9-]+(?:\/|$)/i.test(path) && /[?&](?:contest|virtual)=/i.test(query);
+  }
+
+  function isVirtualContestRoute(pathname, search) {
+    const path = pathname || (typeof window !== 'undefined' ? window.location.pathname : '');
+    const query = search !== undefined ? search : typeof window !== 'undefined' ? window.location.search : '';
+    return (
+      /^\/(?:virtual-contest\/[^/]+\/|contest\/[^/]+\/virtual\/)problems\/[a-z0-9-]+(?:\/|$)/i.test(
+        path
+      ) || /[?&]virtual=/i.test(query)
+    );
   }
 
   function createNavigator(onRouteChange) {
@@ -35,23 +59,11 @@
       }
     }
 
-    const origPushState = history.pushState;
-    const origReplaceState = history.replaceState;
-
-    history.pushState = function (...args) {
-      const result = origPushState.apply(this, args);
-      setTimeout(checkRoute, 0);
-      return result;
-    };
-
-    history.replaceState = function (...args) {
-      const result = origReplaceState.apply(this, args);
-      setTimeout(checkRoute, 0);
-      return result;
-    };
+    // The Navigation API observes page-world history changes from the isolated world.
+    if (window.navigation) window.navigation.addEventListener('currententrychange', checkRoute);
+    else pollTimer = window.setInterval(checkRoute, 1000);
 
     window.addEventListener('popstate', checkRoute);
-    pollTimer = window.setInterval(checkRoute, 800);
 
     return {
       getCurrentSlug: () => extractProblemSlug(window.location.pathname),
@@ -63,18 +75,15 @@
           clearInterval(pollTimer);
           pollTimer = null;
         }
-        if (history.pushState !== origPushState) {
-          history.pushState = origPushState;
-        }
-        if (history.replaceState !== origReplaceState) {
-          history.replaceState = origReplaceState;
-        }
+        window.navigation?.removeEventListener('currententrychange', checkRoute);
       }
     };
   }
 
   LCFP.Navigation = {
     extractProblemSlug,
+    isContestRoute,
+    isVirtualContestRoute,
     createNavigator
   };
 

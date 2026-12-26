@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
   const BUILTIN_LABELS = ['Important', 'Interview', 'Tricky', 'Favorite', 'Must Do', 'Edge Cases'];
 
@@ -8,7 +9,9 @@
     if (!LCFP.Storage) return [...BUILTIN_LABELS];
     const saved = await LCFP.Storage.getBucket(LCFP.Storage.STORAGE_KEYS.CUSTOM_LABELS, BUILTIN_LABELS);
     const list = Array.isArray(saved) ? saved : BUILTIN_LABELS;
-    const merged = Array.from(new Set([...BUILTIN_LABELS, ...list.map((s) => String(s).trim()).filter(Boolean)]));
+    const merged = Array.from(
+      new Set([...BUILTIN_LABELS, ...list.map((s) => String(s).trim()).filter(Boolean)])
+    );
     return merged;
   }
 
@@ -74,9 +77,7 @@
     };
 
     const has = existing.labels.includes(label);
-    const nextLabels = has
-      ? existing.labels.filter((l) => l !== label)
-      : [...existing.labels, label];
+    const nextLabels = has ? existing.labels.filter((l) => l !== label) : [...existing.labels, label];
 
     if (nextLabels.length === 0) {
       delete all[slug];

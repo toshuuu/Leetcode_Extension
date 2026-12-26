@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   async function getNote(slug) {
@@ -11,6 +12,16 @@
 
   async function saveNote(slug, content, title) {
     if (!slug || !LCFP.Storage) return null;
+    if (typeof window !== 'undefined' && window.document) {
+      const result = await chrome.runtime.sendMessage({
+        type: 'LCFP_SAVE_NOTE',
+        slug,
+        content,
+        title: title || slug
+      });
+      if (!result?.ok) throw new Error('Note not saved');
+      return result.note;
+    }
     const all = await LCFP.Storage.getBucket(LCFP.Storage.STORAGE_KEYS.NOTES, {});
     const trimmed = String(content || '');
     if (!trimmed.trim()) {
@@ -28,13 +39,8 @@
     return entry;
   }
 
-  async function deleteNote(slug) {
-    if (!slug || !LCFP.Storage) return;
-    const all = await LCFP.Storage.getBucket(LCFP.Storage.STORAGE_KEYS.NOTES, {});
-    if (Object.prototype.hasOwnProperty.call(all, slug)) {
-      delete all[slug];
-      await LCFP.Storage.setBucket(LCFP.Storage.STORAGE_KEYS.NOTES, all);
-    }
+  function deleteNote(slug) {
+    return saveNote(slug, '', slug);
   }
 
   async function getAllNotes() {

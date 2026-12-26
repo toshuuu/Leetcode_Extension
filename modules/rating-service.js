@@ -1,8 +1,10 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
-  const REMOTE_RATING_URL = 'https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/main/data.json';
+  const REMOTE_RATING_URL =
+    'https://raw.githubusercontent.com/zerotrac/leetcode_problem_rating/main/data.json';
   const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 
   let memoryIndex = null;
@@ -35,17 +37,29 @@
   }
 
   function normalizeRecord(raw) {
-    if (!raw || !raw.TitleSlug) return null;
+    if (
+      !raw ||
+      typeof raw.TitleSlug !== 'string' ||
+      !/^[a-z0-9-]{1,256}$/i.test(raw.TitleSlug) ||
+      raw.TitleSlug.toLowerCase() === 'constructor' ||
+      typeof raw.Title !== 'string' ||
+      raw.Title.length > 256 ||
+      (raw.Rating !== null && (!Number.isFinite(raw.Rating) || raw.Rating <= 0 || raw.Rating > 10000))
+    )
+      return null;
     const slug = String(raw.TitleSlug).trim().toLowerCase();
-    const numericRating = typeof raw.Rating === 'number' && Number.isFinite(raw.Rating)
-      ? Math.round(raw.Rating)
-      : null;
-    const contestId = raw.ContestID_en || raw.ContestSlug || null;
+    const numericRating =
+      typeof raw.Rating === 'number' && Number.isFinite(raw.Rating) ? Math.round(raw.Rating) : null;
+    const contest = raw.ContestID_en || raw.ContestSlug;
+    const contestId = typeof contest === 'string' && contest.length < 80 ? contest : null;
     const { contestName, contestNumber } = formatContestInfo(contestId);
-    const position = raw.ProblemIndex ? String(raw.ProblemIndex).trim().toUpperCase() : null;
+    const position =
+      typeof raw.ProblemIndex === 'string' && raw.ProblemIndex.length <= 8
+        ? String(raw.ProblemIndex).trim().toUpperCase()
+        : null;
 
     return {
-      id: raw.ID || null,
+      id: Number.isSafeInteger(raw.ID) ? raw.ID : null,
       title: raw.Title || slug,
       slug,
       rating: numericRating,
@@ -53,13 +67,15 @@
       contestName,
       contestNumber,
       position,
-      difficulty: raw.Difficulty || null,
-      topicTags: Array.isArray(raw.TopicTags) ? raw.TopicTags : []
+      difficulty: ['Easy', 'Medium', 'Hard'].includes(raw.Difficulty) ? raw.Difficulty : null,
+      topicTags: Array.isArray(raw.TopicTags)
+        ? raw.TopicTags.filter((t) => typeof t === 'string' && t.length <= 64 && t.trim()).slice(0, 30)
+        : []
     };
   }
 
   function buildIndex(records) {
-    const map = {};
+    const map = Object.create(null);
     const list = [];
     for (const item of records) {
       const norm = normalizeRecord(item);
@@ -85,117 +101,57 @@
     return [];
   }
 
-  async function fetchRemoteDataset() {
-    const resp = await fetch(REMOTE_RATING_URL, { cache: 'no-cache' });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status}`);
-    }
-    const json = await resp.json();
-    if (!Array.isArray(json)) {
-      throw new Error('Unexpected remote rating payload');
-    }
-    return json;
+  let loading;
+  function ensureLoaded(forceRefresh = false) {
+    if (loading) return loading;
+    if (memoryIndex && !forceRefresh) return Promise.resolve(memoryIndex);
+    loading = load(forceRefresh).finally(() => {
+      loading = null;
+    });
+    return loading;
   }
 
-  async function requestRemoteViaBackground() {
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.sendMessage) {
-      return new Promise((resolve) => {
-        try {
-          chrome.runtime.sendMessage({ type: 'LCFP_FETCH_RATINGS' }, (response) => {
-            if (chrome.runtime.lastError || !response || !response.ok) {
-              resolve(null);
-              return;
-            }
-            resolve(response.records || null);
-          });
-        } catch (_) {
-          resolve(null);
-        }
-      });
-    }
-    return null;
-  }
-
-  async function ensureLoaded(forceRefresh = false) {
-    if (memoryIndex && !forceRefresh) {
-      return memoryIndex;
-    }
-
-    const Storage = LCFP.Storage;
-    const cacheKey = Storage ? Storage.STORAGE_KEYS.RATING_CACHE : 'lcfp_rating_cache';
-    let cached = Storage ? await Storage.getBucket(cacheKey, null) : null;
-
-    const now = Date.now();
-    const isFresh = cached && cached.updatedAt && (now - cached.updatedAt < CACHE_TTL_MS) && Array.isArray(cached.records) && cached.records.length > 0;
-
-    if (isFresh && !forceRefresh) {
-      buildIndex(cached.records);
-      return memoryIndex;
-    }
-
-    // Try remote refresh (via background service worker if in content/popup, or directly)
-    let records = null;
-    try {
-      const viaBg = await requestRemoteViaBackground();
-      if (Array.isArray(viaBg) && viaBg.length > 0) {
-        records = viaBg;
-      } else if (typeof window === 'undefined') {
-        records = await fetchRemoteDataset();
-      }
-    } catch (_) {
-      records = null;
-    }
-
-    if (records && records.length > 0) {
-      // Merge with bundled fallback tags/difficulty if missing in remote dataset
-      const bundled = await loadBundledFallback().catch(() => []);
-      const bundledBySlug = {};
-      for (const b of bundled) {
-        if (b && b.TitleSlug) bundledBySlug[String(b.TitleSlug).toLowerCase()] = b;
-      }
-      const compactRecords = records.map((r) => {
-        const slug = r.TitleSlug ? String(r.TitleSlug).toLowerCase() : '';
-        const extra = bundledBySlug[slug];
-        return {
-          ID: r.ID,
-          Title: r.Title,
-          TitleSlug: slug,
-          Rating: r.Rating,
-          ContestID_en: r.ContestID_en || r.ContestSlug || null,
-          ProblemIndex: r.ProblemIndex || null,
-          Difficulty: r.Difficulty || (extra ? extra.Difficulty : null),
-          TopicTags: Array.isArray(r.TopicTags) ? r.TopicTags : (extra && Array.isArray(extra.TopicTags) ? extra.TopicTags : [])
-        };
-      });
-
-      if (Storage) {
-        await Storage.setBucket(cacheKey, {
-          updatedAt: now,
-          source: 'zerotrac',
-          records: compactRecords
-        });
-      }
-      buildIndex(compactRecords);
-      return memoryIndex;
-    }
-
-    // Use stale cache if available
-    if (cached && Array.isArray(cached.records) && cached.records.length > 0) {
-      buildIndex(cached.records);
-      return memoryIndex;
-    }
-
-    // Final fallback: bundled dataset
+  async function load(forceRefresh) {
+    const storage = LCFP.Storage;
+    const key = storage.STORAGE_KEYS.RATING_CACHE;
+    const cached = await storage.getBucket(key, null);
+    const existing = Array.isArray(cached?.records) ? cached.records : [];
     const bundled = await loadBundledFallback().catch(() => []);
-    if (Storage && bundled.length > 0) {
-      await Storage.setBucket(cacheKey, {
-        updatedAt: now - CACHE_TTL_MS + 60 * 60 * 1000, // retry remote in 1h
-        source: 'bundled',
-        records: bundled
-      });
-    }
-    buildIndex(bundled);
+    const local = new Map(bundled.map((x) => [x.TitleSlug, x]));
+    const merge = (records) => [
+      ...new Map(
+        [...bundled, ...records]
+          .filter((x) => normalizeRecord(x))
+          .map((x) => {
+            const extra = local.get(x.TitleSlug);
+            return [
+              x.TitleSlug,
+              {
+                ...x,
+                Difficulty: x.Difficulty || extra?.Difficulty,
+                TopicTags: x.TopicTags?.length ? x.TopicTags : extra?.TopicTags
+              }
+            ];
+          })
+      ).values()
+    ];
+    buildIndex(merge(existing));
+    if (!forceRefresh && existing.length && Date.now() - cached.updatedAt < CACHE_TTL_MS) return memoryIndex;
+    const refresh = async () => {
+      const response = await chrome.runtime.sendMessage({ type: 'LCFP_FETCH_RATINGS' });
+      if (!response?.ok) throw new Error('Ratings unavailable');
+      buildIndex(merge(response.records));
+      return memoryIndex;
+    };
+    // A network failure must never block local tools or discard the last good index.
+    if (forceRefresh) return refresh();
+    refresh().catch(() => undefined);
     return memoryIndex;
+  }
+
+  function invalidate() {
+    memoryIndex = null;
+    memoryList = null;
   }
 
   async function getProblemRating(slug) {
@@ -225,25 +181,29 @@
     if (typeof rating !== 'number' || !Number.isFinite(rating)) {
       return null;
     }
-    const prefs = ratingPrefs || (LCFP.Storage ? LCFP.Storage.DEFAULT_RATING_PREFS : {
-      targetRating: 1600,
-      comfortableDelta: -150,
-      suitableDelta: 100,
-      challengingDelta: 300
-    });
+    const prefs =
+      ratingPrefs ||
+      (LCFP.Storage
+        ? LCFP.Storage.DEFAULT_RATING_PREFS
+        : {
+            targetRating: 1600,
+            comfortableDelta: -150,
+            suitableDelta: 100,
+            challengingDelta: 300
+          });
     const target = Number(prefs.targetRating) || 1600;
     const diff = rating - target;
 
-    if (diff <= (Number(prefs.comfortableDelta) || -150)) {
+    if (diff <= (prefs.comfortableDelta ?? -150)) {
       return { key: 'comfortable', label: 'Comfortable' };
     }
-    if (diff <= (Number(prefs.suitableDelta) || 100)) {
+    if (diff <= (prefs.suitableDelta ?? 100)) {
       return { key: 'suitable', label: 'Suitable' };
     }
-    if (diff <= (Number(prefs.challengingDelta) || 300)) {
+    if (diff <= (prefs.challengingDelta ?? 300)) {
       return { key: 'challenging', label: 'Challenging' };
     }
-    return { key: 'far-above', label: 'Far above current level' };
+    return { key: 'far-above', label: 'Above target' };
   }
 
   LCFP.RatingService = {
@@ -251,7 +211,7 @@
     formatContestInfo,
     normalizeRecord,
     ensureLoaded,
-    fetchRemoteDataset,
+    invalidate,
     getProblemRating,
     getAllProblems,
     getCacheInfo,

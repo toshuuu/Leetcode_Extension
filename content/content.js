@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   if (LCFP._contentInitialized) {
@@ -13,6 +14,7 @@
   let currentRatingInfo = null;
   let currentDomMeta = null;
   let currentTimerState = { elapsedMs: 0, running: false, startedAt: null };
+  let currentContestStats = null;
   let currentLabels = [];
   let currentNote = null;
   let domObserver = null;
@@ -20,7 +22,8 @@
   let timerTickInterval = null;
   let shortcutHandle = null;
   let navigatorHandle = null;
-  let noteDrawerSaveTimer = null;
+  let generation = 0;
+  let lastShiftAt = 0;
 
   function scheduleApply() {
     if (applyDebounceTimer !== null) {
@@ -41,8 +44,14 @@
       // Ignore mutations caused solely by our own info bar or quick-notes drawer
       const relevant = mutations.some((m) => {
         const t = m.target;
-        if (!t || t.nodeType !== 1) return false;
-        if (t.closest && (t.closest('#lcfp-info-bar') || t.closest('#lcfp-bottom-bar') || t.closest('#lcfp-quick-notes-drawer') || t.closest('#lcfp-focus-indicator'))) {
+        if (!(t instanceof Element) || t.closest('.monaco-editor,#editor')) return false;
+        if (
+          t.closest &&
+          (t.closest('#lcfp-info-bar') ||
+            t.closest('#lcfp-bottom-bar') ||
+            t.closest('#lcfp-quick-notes-drawer') ||
+            t.closest('#lcfp-focus-indicator'))
+        ) {
           return false;
         }
         return true;
@@ -71,35 +80,62 @@
       clearInterval(timerTickInterval);
       timerTickInterval = null;
     }
-    if (currentTimerState && currentTimerState.running) {
+    if (!document.hidden && currentTimerState && currentTimerState.running) {
       timerTickInterval = setInterval(() => {
         const ms = LCFP.Timer.computeElapsedMs(currentTimerState, Date.now());
-        LCFP.ProblemInfo.updateTimerPill(LCFP.Timer.formatDuration(ms), true);
+        LCFP.ProblemInfo.updateTimerPill(
+          LCFP.Timer.formatDuration(ms),
+          true,
+          ms,
+          currentSettings,
+          currentRatingInfo
+        );
       }, 1000);
     }
   }
 
-  async function saveProblemMetaSnapshot(slug, domMeta, ratingInfo) {
-    if (!slug || !LCFP.Storage) return;
-    const all = await LCFP.Storage.getBucket(LCFP.Storage.STORAGE_KEYS.PROBLEM_META, {});
-    all[slug] = {
-      slug,
-      title: (domMeta && domMeta.title) || (ratingInfo && ratingInfo.title) || slug,
-      difficulty: (domMeta && domMeta.difficulty) || (ratingInfo && ratingInfo.difficulty) || null,
-      rating: ratingInfo && typeof ratingInfo.rating === 'number' ? ratingInfo.rating : null,
-      contestName: ratingInfo ? ratingInfo.contestName : null,
-      contestNumber: ratingInfo ? ratingInfo.contestNumber : null,
-      position: ratingInfo ? ratingInfo.position : null,
-      topicTags: (domMeta && domMeta.topicTags && domMeta.topicTags.length)
-        ? domMeta.topicTags
-        : (ratingInfo && ratingInfo.topicTags ? ratingInfo.topicTags : []),
-      updatedAt: new Date().toISOString()
-    };
-    await LCFP.Storage.setBucket(LCFP.Storage.STORAGE_KEYS.PROBLEM_META, all);
+  async function handleFocusLeave(kind) {
+    if (!currentSlug || !currentSettings || !LCFP.Contest) return;
+    if (!LCFP.Contest.isContestActive(currentSettings)) return;
+    const now = Date.now();
+    // Coalesce blur + visibilitychange fired together on a single tab/window switch.
+    if (now - lastShiftAt < 400) return;
+    lastShiftAt = now;
+    currentContestStats = await LCFP.Contest.recordShift(currentSlug, kind, now);
+    refreshPageState();
   }
 
+  async function handleFocusReturn() {
+    if (!currentSlug || !currentContestStats || !currentContestStats.lastLeftAt || !LCFP.Contest) return;
+    currentContestStats = await LCFP.Contest.recordReturn(currentSlug, Date.now());
+    refreshPageState();
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    updateTimerTick();
+    if (document.hidden) {
+      handleFocusLeave('tab');
+    } else {
+      handleFocusReturn();
+    }
+  });
+
+  window.addEventListener('blur', () => {
+    if (!document.hidden) {
+      handleFocusLeave('window');
+    }
+  });
+
+  window.addEventListener('focus', () => {
+    handleFocusReturn();
+  });
   function refreshPageState() {
     if (!currentSlug || !currentSettings) return;
+    if (!chrome.runtime?.id) {
+      stopDomObserver();
+      clearInterval(timerTickInterval);
+      return;
+    }
 
     currentDomMeta = LCFP.ProblemInfo.extractDomProblemMetadata(currentSlug);
     const ms = LCFP.Timer.computeElapsedMs(currentTimerState, Date.now());
@@ -112,64 +148,67 @@
         domMeta: currentDomMeta,
         settings: currentSettings,
         timerDisplay,
-        timerRunning: Boolean(currentTimerState && currentTimerState.running)
+        timerRunning: Boolean(currentTimerState && currentTimerState.running),
+        contestStats: currentContestStats
       },
       {
         onToggleFocus: toggleFocusMode,
         onToggleSpoiler: toggleSpoilerMode,
+        onToggleContest: toggleContestMode,
         onToggleTimer: toggleProblemTimer
       }
     );
-
-    LCFP.ProblemInfo.renderBottomBar(
-      {
-        slug: currentSlug,
-        labels: currentLabels,
-        note: currentNote
-      },
-      {
-        onSaveNote: async (slug, content) => {
-          const saved = await LCFP.Notes.saveNote(
-            slug,
-            content,
-            (currentDomMeta && currentDomMeta.title) || slug
-          );
-          currentNote = saved;
-          return saved;
-        }
-      }
+    LCFP.ProblemInfo.updateTimerPill(
+      timerDisplay,
+      Boolean(currentTimerState && currentTimerState.running),
+      ms,
+      currentSettings,
+      currentRatingInfo
     );
 
+    LCFP.ProblemInfo.renderBottomBar({
+      slug: currentSlug,
+      labels: currentLabels,
+      note: currentNote,
+      title: currentDomMeta.title
+    });
     LCFP.ElementController.applyVisibilityAndModes(currentSettings);
   }
 
   async function initForSlug(slug) {
+    const version = ++generation;
+    stopDomObserver();
+    clearInterval(timerTickInterval);
+    LCFP.ElementController.clearAllClasses();
+    LCFP.ProblemInfo.removeInfoBar();
+    currentSettings = null;
+    currentTimerState = { elapsedMs: 0, running: false, startedAt: null };
+    currentContestStats = null;
+    currentDomMeta = currentRatingInfo = currentNote = null;
     currentSlug = slug;
     LCFP.ElementController.resetRevealedOnNavigation();
     closeQuickNotesDrawer();
 
-    if (!slug) {
-      stopDomObserver();
-      LCFP.ProblemInfo.removeInfoBar();
-      if (timerTickInterval !== null) {
-        clearInterval(timerTickInterval);
-        timerTickInterval = null;
-      }
-      return;
-    }
-
-    currentSettings = await LCFP.Storage.getSettings();
-    currentRatingInfo = await LCFP.RatingService.getProblemRating(slug);
-    currentTimerState = await LCFP.Timer.getTimerState(slug);
-    currentLabels = await LCFP.Labels.getProblemLabels(slug);
-    currentNote = await LCFP.Notes.getNote(slug);
-
-    if (currentSettings.timerSettings && currentSettings.timerSettings.autoStart && !currentTimerState.running) {
-      currentTimerState = await LCFP.Timer.startTimer(slug);
-    }
-
+    if (!slug) return;
+    const [settings, rating, timer, contestStats, labels, note] = await Promise.all([
+      LCFP.Storage.getSettings(),
+      LCFP.RatingService.getProblemRating(slug),
+      LCFP.Timer.getTimerState(slug),
+      LCFP.Contest.getStats(slug),
+      LCFP.Labels.getProblemLabels(slug),
+      LCFP.Notes.getNote(slug)
+    ]);
+    if (version !== generation) return;
+    const state =
+      settings.timerSettings.autoStart && !timer.running ? await LCFP.Timer.startTimer(slug) : timer;
+    if (version !== generation) return;
+    currentSettings = settings;
+    currentRatingInfo = rating;
+    currentTimerState = state;
+    currentContestStats = contestStats;
+    currentLabels = labels;
+    currentNote = note;
     currentDomMeta = LCFP.ProblemInfo.extractDomProblemMetadata(slug);
-    await saveProblemMetaSnapshot(slug, currentDomMeta, currentRatingInfo);
 
     refreshPageState();
     updateTimerTick();
@@ -197,6 +236,15 @@
     refreshPageState();
   }
 
+  async function toggleContestMode() {
+    if (!currentSettings) currentSettings = await LCFP.Storage.getSettings();
+    const nextEnabled = !currentSettings.contestMode?.enabled;
+    currentSettings = await LCFP.Storage.saveSettings({
+      contestMode: { enabled: nextEnabled }
+    });
+    refreshPageState();
+  }
+
   async function toggleRatingVisibility() {
     if (!currentSettings) currentSettings = await LCFP.Storage.getSettings();
     const nextVisible = currentSettings.visibility.rating === false;
@@ -208,9 +256,18 @@
 
   async function toggleProblemTimer() {
     if (!currentSlug) return;
-    currentTimerState = await LCFP.Timer.toggleTimer(currentSlug);
+    const slug = currentSlug;
+    const state = await LCFP.Timer.toggleTimer(slug);
+    if (slug !== currentSlug) return;
+    currentTimerState = state;
     const ms = LCFP.Timer.computeElapsedMs(currentTimerState, Date.now());
-    LCFP.ProblemInfo.updateTimerPill(LCFP.Timer.formatDuration(ms), currentTimerState.running);
+    LCFP.ProblemInfo.updateTimerPill(
+      LCFP.Timer.formatDuration(ms),
+      currentTimerState.running,
+      ms,
+      currentSettings,
+      currentRatingInfo
+    );
     updateTimerTick();
   }
 
@@ -228,7 +285,9 @@
     }
 
     const theme = LCFP.ProblemInfo.detectTheme();
-    const note = await LCFP.Notes.getNote(currentSlug);
+    const slug = currentSlug;
+    const note = await LCFP.Notes.getNote(slug);
+    if (slug !== currentSlug || document.getElementById('lcfp-quick-notes-drawer')) return;
 
     const drawer = document.createElement('div');
     drawer.id = 'lcfp-quick-notes-drawer';
@@ -242,6 +301,7 @@
     titleSpan.textContent = 'Quick Notes';
     const closeBtn = document.createElement('button');
     closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', 'Close notes');
     closeBtn.className = 'lcfp-pill-btn';
     closeBtn.textContent = '✕';
     closeBtn.addEventListener('click', closeQuickNotesDrawer);
@@ -255,28 +315,16 @@
     const foot = document.createElement('div');
     foot.className = 'lcfp-drawer-foot';
     const statusSpan = document.createElement('span');
-    statusSpan.textContent = note && note.updatedAt
-      ? `Saved ${LCFP.Notes.formatLastEdited(note.updatedAt)}`
-      : 'Auto-saves locally';
+    statusSpan.textContent =
+      note && note.updatedAt ? `Saved ${LCFP.Notes.formatLastEdited(note.updatedAt)}` : 'Auto-saves locally';
     foot.appendChild(statusSpan);
 
-    textarea.addEventListener('input', () => {
-      statusSpan.textContent = 'Saving...';
-      if (noteDrawerSaveTimer) clearTimeout(noteDrawerSaveTimer);
-      noteDrawerSaveTimer = setTimeout(async () => {
-        const saved = await LCFP.Notes.saveNote(
-          currentSlug,
-          textarea.value,
-          (currentDomMeta && currentDomMeta.title) || currentSlug
-        );
-        statusSpan.textContent = saved
-          ? `Saved ${LCFP.Notes.formatLastEdited(saved.updatedAt)}`
-          : 'Cleared';
-      }, 300);
+    LCFP.ProblemInfo.bindEditor(textarea, statusSpan, slug, currentDomMeta?.title);
+    drawer.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeQuickNotesDrawer();
     });
-
     drawer.appendChild(head);
-    drawer.appendChild(textarea);
+    LCFP.ProblemInfo.mountEditor(drawer, textarea);
     drawer.appendChild(foot);
     document.body.appendChild(drawer);
     textarea.focus();
@@ -286,59 +334,51 @@
   document.addEventListener(
     'click',
     (e) => {
-      const target = e.target && e.target.closest ? e.target.closest('.lcfp-spoiler-blur') : null;
-      if (!target) return;
+      const target = e.target instanceof Element ? e.target.closest('.lcfp-spoiler-blur') : null;
+      if (!target || !e.isTrusted) return;
       const key = target.getAttribute('data-lcfp-spoiler-key');
       if (key) {
         e.preventDefault();
         e.stopPropagation();
         LCFP.ElementController.revealSpoiler(key);
-        LCFP.ProblemInfo.renderBottomBar(
-      {
-        slug: currentSlug,
-        labels: currentLabels,
-        note: currentNote
-      },
-      {
-        onSaveNote: async (slug, content) => {
-          const saved = await LCFP.Notes.saveNote(
-            slug,
-            content,
-            (currentDomMeta && currentDomMeta.title) || slug
-          );
-          currentNote = saved;
-          return saved;
-        }
-      }
-    );
-
-    LCFP.ElementController.applyVisibilityAndModes(currentSettings);
+        LCFP.ElementController.applyVisibilityAndModes(currentSettings);
       }
     },
     true
   );
 
   // Keyboard shortcuts
-  shortcutHandle = LCFP.Shortcuts.createShortcutListener(
-    () => (currentSettings ? currentSettings.shortcuts : LCFP.Storage.DEFAULT_SHORTCUTS),
-    {
-      toggleFocus: toggleFocusMode,
-      toggleSpoiler: toggleSpoilerMode,
-      toggleRating: toggleRatingVisibility,
-      openNotes: toggleQuickNotesDrawer,
-      toggleTimer: toggleProblemTimer,
-      openPopup: () => {
-        if (chrome.runtime && chrome.runtime.sendMessage) {
-          chrome.runtime.sendMessage({ type: 'LCFP_OPEN_POPUP' });
-        }
+  shortcutHandle = LCFP.Shortcuts.createShortcutListener(() => currentSlug && currentSettings?.shortcuts, {
+    toggleFocus: toggleFocusMode,
+    toggleSpoiler: toggleSpoilerMode,
+    toggleRating: toggleRatingVisibility,
+    openNotes: toggleQuickNotesDrawer,
+    toggleTimer: toggleProblemTimer,
+    openPopup: () => {
+      if (chrome.runtime && chrome.runtime.sendMessage) {
+        chrome.runtime.sendMessage({ type: 'LCFP_OPEN_POPUP' }).catch(reportError);
       }
     }
-  );
+  });
 
   // Storage sync listener
   if (typeof chrome !== 'undefined' && chrome.storage && chrome.storage.onChanged) {
     chrome.storage.onChanged.addListener((changes, areaName) => {
       if (areaName !== 'local') return;
+      if (changes[LCFP.Storage.STORAGE_KEYS.RATING_CACHE]) {
+        LCFP.RatingService.invalidate();
+        const slug = currentSlug;
+        if (slug && changes[LCFP.Storage.STORAGE_KEYS.RATING_CACHE].newValue) {
+          LCFP.RatingService.getProblemRating(slug)
+            .then((info) => {
+              if (slug === currentSlug) {
+                currentRatingInfo = info;
+                refreshPageState();
+              }
+            })
+            .catch(reportError);
+        } else currentRatingInfo = null;
+      }
       if (changes[LCFP.Storage.STORAGE_KEYS.SETTINGS]) {
         currentSettings = LCFP.Storage.mergeDefaults(
           LCFP.Storage.DEFAULT_SETTINGS,
@@ -348,20 +388,39 @@
       }
       if (changes[LCFP.Storage.STORAGE_KEYS.LABELS] && currentSlug) {
         const all = changes[LCFP.Storage.STORAGE_KEYS.LABELS].newValue || {};
-        currentLabels = all[currentSlug] && Array.isArray(all[currentSlug].labels) ? all[currentSlug].labels : [];
+        currentLabels =
+          all[currentSlug] && Array.isArray(all[currentSlug].labels) ? all[currentSlug].labels : [];
         refreshPageState();
       }
       if (changes[LCFP.Storage.STORAGE_KEYS.NOTES] && currentSlug) {
         const all = changes[LCFP.Storage.STORAGE_KEYS.NOTES].newValue || {};
         currentNote = all[currentSlug] || null;
-        refreshPageState();
+        if (!currentNote && !changes[LCFP.Storage.STORAGE_KEYS.NOTES].newValue) closeQuickNotesDrawer();
+        if (currentSettings)
+          LCFP.ProblemInfo.renderBottomBar({
+            slug: currentSlug,
+            labels: currentLabels,
+            note: currentNote,
+            title: currentDomMeta?.title
+          });
       }
       if (changes[LCFP.Storage.STORAGE_KEYS.TIMERS] && currentSlug) {
         const timers = changes[LCFP.Storage.STORAGE_KEYS.TIMERS].newValue || {};
         currentTimerState = timers[currentSlug] || { elapsedMs: 0, running: false, startedAt: null };
         const ms = LCFP.Timer.computeElapsedMs(currentTimerState, Date.now());
-        LCFP.ProblemInfo.updateTimerPill(LCFP.Timer.formatDuration(ms), currentTimerState.running);
+        LCFP.ProblemInfo.updateTimerPill(
+          LCFP.Timer.formatDuration(ms),
+          currentTimerState.running,
+          ms,
+          currentSettings,
+          currentRatingInfo
+        );
         updateTimerTick();
+      }
+      if (changes[LCFP.Storage.STORAGE_KEYS.CONTEST_STATS] && currentSlug) {
+        const all = changes[LCFP.Storage.STORAGE_KEYS.CONTEST_STATS].newValue || {};
+        currentContestStats = all[currentSlug] || LCFP.Contest.emptyStats();
+        refreshPageState();
       }
     });
   }
@@ -369,7 +428,13 @@
   // Runtime message listener for popup queries and spoiler actions
   if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
     chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-      if (!msg || typeof msg !== 'object') return false;
+      if (
+        _sender.id !== chrome.runtime.id ||
+        _sender.url !== chrome.runtime.getURL('popup/popup.html') ||
+        !msg ||
+        typeof msg !== 'object'
+      )
+        return false;
 
       if (msg.type === 'LCFP_GET_PAGE_CONTEXT') {
         const domMeta = currentSlug ? LCFP.ProblemInfo.extractDomProblemMetadata(currentSlug) : null;
@@ -377,7 +442,10 @@
           ok: true,
           slug: currentSlug,
           domMeta,
+          submission: LCFP.SubmissionSummary.extractFromDom(),
           ratingInfo: currentRatingInfo,
+          contestStats: currentContestStats,
+          isContestRoute: LCFP.Navigation.isContestRoute(window.location.pathname),
           revealedSpoilers: LCFP.ElementController.getRevealedSpoilers(),
           theme: LCFP.ProblemInfo.detectTheme()
         });
@@ -386,78 +454,24 @@
 
       if (msg.type === 'LCFP_REVEAL_ALL_SPOILERS') {
         LCFP.ElementController.revealAllSpoilers();
-        LCFP.ProblemInfo.renderBottomBar(
-      {
-        slug: currentSlug,
-        labels: currentLabels,
-        note: currentNote
-      },
-      {
-        onSaveNote: async (slug, content) => {
-          const saved = await LCFP.Notes.saveNote(
-            slug,
-            content,
-            (currentDomMeta && currentDomMeta.title) || slug
-          );
-          currentNote = saved;
-          return saved;
-        }
-      }
-    );
-
-    LCFP.ElementController.applyVisibilityAndModes(currentSettings);
+        LCFP.ElementController.applyVisibilityAndModes(currentSettings);
         sendResponse({ ok: true, revealedSpoilers: LCFP.ElementController.getRevealedSpoilers() });
         return false;
       }
 
       if (msg.type === 'LCFP_HIDE_ALL_SPOILERS') {
         LCFP.ElementController.hideAllSpoilersAgain();
-        LCFP.ProblemInfo.renderBottomBar(
-      {
-        slug: currentSlug,
-        labels: currentLabels,
-        note: currentNote
-      },
-      {
-        onSaveNote: async (slug, content) => {
-          const saved = await LCFP.Notes.saveNote(
-            slug,
-            content,
-            (currentDomMeta && currentDomMeta.title) || slug
-          );
-          currentNote = saved;
-          return saved;
-        }
-      }
-    );
-
-    LCFP.ElementController.applyVisibilityAndModes(currentSettings);
+        LCFP.ElementController.applyVisibilityAndModes(currentSettings);
         sendResponse({ ok: true, revealedSpoilers: [] });
         return false;
       }
 
-      if (msg.type === 'LCFP_REVEAL_ONE_SPOILER' && msg.key) {
+      if (
+        msg.type === 'LCFP_REVEAL_ONE_SPOILER' &&
+        Object.hasOwn(LCFP.Storage.DEFAULT_SPOILER_CONFIG, msg.key)
+      ) {
         LCFP.ElementController.revealSpoiler(msg.key);
-        LCFP.ProblemInfo.renderBottomBar(
-      {
-        slug: currentSlug,
-        labels: currentLabels,
-        note: currentNote
-      },
-      {
-        onSaveNote: async (slug, content) => {
-          const saved = await LCFP.Notes.saveNote(
-            slug,
-            content,
-            (currentDomMeta && currentDomMeta.title) || slug
-          );
-          currentNote = saved;
-          return saved;
-        }
-      }
-    );
-
-    LCFP.ElementController.applyVisibilityAndModes(currentSettings);
+        LCFP.ElementController.applyVisibilityAndModes(currentSettings);
         sendResponse({ ok: true, revealedSpoilers: LCFP.ElementController.getRevealedSpoilers() });
         return false;
       }
@@ -466,14 +480,21 @@
     });
   }
 
+  function reportError() {
+    const bar = document.getElementById('lcfp-info-bar');
+    if (bar) bar.textContent = 'Focus+ could not sync. Reload the page and check local storage.';
+    else console.warn('Focus+ could not initialize. Reload this page.');
+  }
+
   // SPA Navigation
   navigatorHandle = LCFP.Navigation.createNavigator(({ slug, slugChanged }) => {
     if (slugChanged) {
-      initForSlug(slug);
+      initForSlug(slug).catch(reportError);
     }
   });
 
-  window.addEventListener('beforeunload', () => {
+  window.addEventListener('pagehide', (event) => {
+    if (event.persisted) return;
     stopDomObserver();
     if (timerTickInterval !== null) clearInterval(timerTickInterval);
     if (shortcutHandle) shortcutHandle.destroy();
@@ -482,5 +503,5 @@
 
   // Initial boot
   const initialSlug = LCFP.Navigation.extractProblemSlug(window.location.pathname);
-  initForSlug(initialSlug);
+  initForSlug(initialSlug).catch(reportError);
 })(typeof window !== 'undefined' ? window : globalThis);

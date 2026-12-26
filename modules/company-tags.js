@@ -1,51 +1,88 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
-  const PERSONAL_KEY = 'lcfp_personal_companies';
+  const PERSONAL_KEY = LCFP.Storage.STORAGE_KEYS.PERSONAL_COMPANIES;
+  let dataset;
 
-  let cachedDataset = null;
-
-  async function loadCommunityDataset() {
-    if (cachedDataset) return cachedDataset;
-    if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.getURL) {
-      try {
-        const url = chrome.runtime.getURL('data/community-company-tags.json');
-        const resp = await fetch(url);
-        if (resp.ok) {
-          const json = await resp.json();
-          if (json && typeof json === 'object' && json.problems) {
-            cachedDataset = json;
-            return cachedDataset;
-          }
-        }
-      } catch (_) {
-        // fallback below
-      }
-    }
-    cachedDataset = {
-      source: 'LeetCode Focus+ Community Dataset (CC0)',
-      license: 'CC0-1.0',
-      lastUpdated: '2026-12-01',
-      disclaimer: 'Unofficial community-reported tags. Not affiliated with or sourced from LeetCode Premium.',
-      problems: {}
-    };
-    return cachedDataset;
+  function normalizeCompany(name) {
+    if (typeof name !== 'string') return '';
+    const clean = name.trim().replace(/\s+/g, ' ');
+    return /^[\p{L}\p{N} .&'-]{1,60}$/u.test(clean) ? clean.toLowerCase() : '';
   }
 
-  async function getCommunityTags(slug) {
-    const dataset = await loadCommunityDataset();
-    const cleanSlug = slug ? String(slug).toLowerCase() : '';
-    const list = (cleanSlug && dataset.problems && Array.isArray(dataset.problems[cleanSlug]))
-      ? dataset.problems[cleanSlug]
-      : [];
+  function problemURL(slug) {
+    if (
+      typeof slug !== 'string' ||
+      !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug) ||
+      slug.length > 256 ||
+      ['constructor', 'tag', 'all'].includes(slug)
+    )
+      return null;
+    return 'https://leetcode.com/problems/' + slug + '/';
+  }
+
+  function buildIndex(rows) {
+    if (!Array.isArray(rows) || !rows.length || rows.length > 10000) throw new Error('Invalid reports');
+    const problems = new Map();
+    const names = new Map();
+    const records = [];
+    for (const item of rows) {
+      const company = normalizeCompany(item?.company);
+      const slug = typeof item?.slug === 'string' ? item.slug.trim().toLowerCase() : '';
+      const url = problemURL(slug);
+      if (
+        !company ||
+        !url ||
+        !['Easy', 'Medium', 'Hard'].includes(item.difficulty) ||
+        typeof item.title !== 'string' ||
+        !item.title.trim() ||
+        item.title.length > 256 ||
+        typeof item.date !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(item.date) ||
+        !Number.isFinite(Date.parse(item.date)) ||
+        new Date(item.date).toISOString().slice(0, 10) !== item.date
+      )
+        throw new Error('Invalid report');
+      if (!names.has(company)) names.set(company, item.company.trim().replace(/\s+/g, ' '));
+      if (!problems.has(slug)) problems.set(slug, new Map());
+      const group = problems.get(slug);
+      if (group.has(company)) continue;
+      const record = {
+        slug,
+        url,
+        company: names.get(company),
+        title: item.title,
+        difficulty: item.difficulty,
+        date: item.date
+      };
+      group.set(company, record);
+      records.push(record);
+    }
     return {
-      companies: list,
-      source: dataset.source || 'Community Dataset',
-      license: dataset.license || 'CC0-1.0',
-      lastUpdated: dataset.lastUpdated || 'Unknown',
-      disclaimer: dataset.disclaimer || 'Unofficial community-reported tags.'
+      bySlug: (slug) => Array.from(problems.get(String(slug).trim().toLowerCase())?.values() || []),
+      search: (query = '', difficulty = '') => {
+        const term = query.trim().replace(/\s+/g, ' ').toLowerCase();
+        return records.filter(
+          (row) => row.company.toLowerCase().includes(term) && (!difficulty || row.difficulty === difficulty)
+        );
+      }
     };
+  }
+
+  function loadCommunityDataset() {
+    dataset ??= fetch(chrome.runtime.getURL('data/community-company-tags.json'))
+      .then((response) => {
+        if (!response.ok) throw new Error('Unavailable');
+        return response.json();
+      })
+      .then(buildIndex)
+      .catch((error) => {
+        dataset = null;
+        throw error;
+      });
+    return dataset;
   }
 
   async function getPersonalTags(slug) {
@@ -91,7 +128,10 @@
 
   LCFP.CompanyTags = {
     PERSONAL_KEY,
-    getCommunityTags,
+    normalizeCompany,
+    problemURL,
+    buildIndex,
+    loadCommunityDataset,
     getPersonalTags,
     addPersonalTag,
     removePersonalTag

@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   function detectTheme() {
@@ -69,7 +70,11 @@
       if (t && !topicTags.includes(t)) topicTags.push(t);
     });
 
-    return { title: title || slug, difficulty, topicTags };
+    return {
+      title: (title || slug).slice(0, 256),
+      difficulty,
+      topicTags: topicTags.filter((t) => t.length <= 128).slice(0, 32)
+    };
   }
 
   function findLeetCodeCapsuleRow() {
@@ -109,15 +114,9 @@
     return el;
   }
 
+  let lastBar, lastKey;
   function renderInfoBar(state, handlers) {
-    const {
-      slug,
-      ratingInfo,
-      domMeta,
-      settings,
-      timerDisplay,
-      timerRunning
-    } = state;
+    const { slug, ratingInfo, settings, timerDisplay, timerRunning, contestStats } = state;
 
     const theme = detectTheme();
     let bar = document.getElementById('lcfp-info-bar');
@@ -129,6 +128,14 @@
       bar.setAttribute('aria-label', 'LeetCode Focus+ Problem Information');
     }
 
+    const contestActive = Boolean(LCFP.Contest && LCFP.Contest.isContestActive(settings));
+    const key = JSON.stringify([slug, theme, ratingInfo, settings, timerRunning, contestActive, contestStats]);
+    if (bar === lastBar && key === lastKey && !bar.classList.contains('lcfp-floating-fallback')) {
+      updateTimerPill(timerDisplay, timerRunning);
+      return bar;
+    }
+    lastBar = bar;
+    lastKey = key;
     bar.setAttribute('data-theme', theme);
     bar.textContent = '';
 
@@ -161,7 +168,10 @@
     if (ratingInfo && (ratingInfo.contestName || ratingInfo.position)) {
       const parts = [];
       if (ratingInfo.contestName) parts.push(ratingInfo.contestName);
-      if (ratingInfo.contestNumber && (!ratingInfo.contestName || !ratingInfo.contestName.includes(ratingInfo.contestNumber))) {
+      if (
+        ratingInfo.contestNumber &&
+        (!ratingInfo.contestName || !ratingInfo.contestName.includes(ratingInfo.contestNumber))
+      ) {
         parts.push(`#${ratingInfo.contestNumber}`);
       }
       if (ratingInfo.position) parts.push(ratingInfo.position);
@@ -171,6 +181,22 @@
       contestWrap.appendChild(createEl('span', 'lcfp-chip-value', 'Non-contest problem'));
     }
     left.appendChild(contestWrap);
+
+    if (contestActive || (contestStats && contestStats.shifts > 0)) {
+      const shifts = contestStats ? contestStats.shifts : 0;
+      const shiftChip = createEl(
+        'div',
+        `lcfp-chip lcfp-chip-shifts ${shifts > 0 ? 'has-shifts' : ''}`
+      );
+      shiftChip.setAttribute('data-lcfp-part', 'shifts');
+      shiftChip.title =
+        contestStats && contestStats.awayMs > 0
+          ? `Tab/window shifts: ${shifts} (Away ${LCFP.Contest.formatAwayDuration(contestStats.awayMs)})`
+          : 'Tab/window shifts on this question';
+      shiftChip.appendChild(createEl('span', 'lcfp-chip-label', 'Shifts'));
+      shiftChip.appendChild(createEl('span', 'lcfp-chip-value', String(shifts)));
+      left.appendChild(shiftChip);
+    }
 
     bar.appendChild(left);
 
@@ -185,7 +211,10 @@
     );
     focusBtn.type = 'button';
     focusBtn.title = 'Toggle Focus Mode';
-    focusBtn.addEventListener('click', () => handlers && handlers.onToggleFocus && handlers.onToggleFocus());
+    focusBtn.addEventListener(
+      'click',
+      (e) => e.isTrusted && handlers && handlers.onToggleFocus && handlers.onToggleFocus()
+    );
     right.appendChild(focusBtn);
 
     const spoilerActive = Boolean(settings && settings.spoilerMode && settings.spoilerMode.enabled);
@@ -196,25 +225,48 @@
     );
     spoilerBtn.type = 'button';
     spoilerBtn.title = 'Toggle Spoiler Mode';
-    spoilerBtn.addEventListener('click', () => handlers && handlers.onToggleSpoiler && handlers.onToggleSpoiler());
+    spoilerBtn.addEventListener(
+      'click',
+      (e) => e.isTrusted && handlers && handlers.onToggleSpoiler && handlers.onToggleSpoiler()
+    );
     right.appendChild(spoilerBtn);
 
+    const contestBtn = createEl(
+      'button',
+      `lcfp-pill-btn ${contestActive ? 'is-active-contest' : ''}`,
+      contestActive ? 'Contest On' : 'Contest'
+    );
+    contestBtn.type = 'button';
+    contestBtn.title = 'Toggle Contest Mode (counts tab/window shifts & shows target time)';
+    contestBtn.addEventListener(
+      'click',
+      (e) => e.isTrusted && handlers && handlers.onToggleContest && handlers.onToggleContest()
+    );
+    right.appendChild(contestBtn);
+
+    const suggestedMin =
+      contestActive && LCFP.Contest ? LCFP.Contest.getSuggestedMinutes(settings, ratingInfo) : null;
+    const timerText = `${timerRunning ? '❚❚' : '▶'} ${timerDisplay || '00:00'}${suggestedMin ? ` / ${suggestedMin}m` : ''}`;
     const timerBtn = createEl(
       'button',
       `lcfp-pill-btn lcfp-timer-pill ${timerRunning ? 'is-running' : ''}`,
-      `${timerRunning ? '❚❚' : '▶'} ${timerDisplay || '00:00'}`
+      timerText
     );
     timerBtn.type = 'button';
     timerBtn.id = 'lcfp-bar-timer-btn';
     timerBtn.title = 'Start / Pause Problem Timer';
-    timerBtn.addEventListener('click', () => handlers && handlers.onToggleTimer && handlers.onToggleTimer());
+    timerBtn.addEventListener(
+      'click',
+      (e) => e.isTrusted && handlers && handlers.onToggleTimer && handlers.onToggleTimer()
+    );
     right.appendChild(timerBtn);
 
     bar.appendChild(right);
 
     // Mount into DOM if not yet mounted or detached
     const anchor = findInsertionAnchor();
-    if (!bar.isConnected) {
+    if (!bar.isConnected || bar.classList.contains('lcfp-floating-fallback')) {
+      bar.classList.remove('lcfp-floating-fallback');
       if (anchor && anchor.parent) {
         if (anchor.before) {
           anchor.parent.insertBefore(bar, anchor.before);
@@ -227,7 +279,7 @@
         }
       } else {
         bar.classList.add('lcfp-floating-fallback');
-        document.body.appendChild(bar);
+        if (!bar.isConnected) document.body.appendChild(bar);
       }
     } else {
       bar.classList.remove('lcfp-floating-fallback');
@@ -255,36 +307,81 @@
     if (!badge) {
       badge = document.createElement('button');
       badge.id = 'lcfp-focus-indicator';
-      badge.type = 'button';
+      badge.setAttribute('type', 'button');
       badge.textContent = 'Focus Mode Active • Click to Exit';
       badge.title = 'Exit Focus Mode';
-      badge.addEventListener('click', () => handlers && handlers.onToggleFocus && handlers.onToggleFocus());
+      badge.addEventListener(
+        'click',
+        (e) => e.isTrusted && handlers && handlers.onToggleFocus && handlers.onToggleFocus()
+      );
       document.body.appendChild(badge);
     }
     badge.setAttribute('data-theme', theme || 'light');
   }
 
-  function updateTimerPill(timerDisplay, timerRunning) {
+  function updateTimerPill(timerDisplay, timerRunning, elapsedMs, settings, ratingInfo) {
     const btn = document.getElementById('lcfp-bar-timer-btn');
     if (!btn) return;
-    btn.textContent = `${timerRunning ? '❚❚' : '▶'} ${timerDisplay}`;
+    const contestActive = Boolean(LCFP.Contest && LCFP.Contest.isContestActive(settings));
+    const suggestedMin =
+      contestActive && LCFP.Contest ? LCFP.Contest.getSuggestedMinutes(settings, ratingInfo) : null;
+    const text = `${timerRunning ? '❚❚' : '▶'} ${timerDisplay}${suggestedMin ? ` / ${suggestedMin}m` : ''}`;
+    if (btn.textContent !== text) btn.textContent = text;
     btn.classList.toggle('is-running', Boolean(timerRunning));
+    if (suggestedMin && typeof elapsedMs === 'number') {
+      const budgetMs = suggestedMin * 60 * 1000;
+      btn.classList.toggle('is-over-budget', elapsedMs >= budgetMs);
+      btn.classList.toggle('is-near-budget', elapsedMs >= budgetMs * 0.8 && elapsedMs < budgetMs);
+    } else {
+      btn.classList.remove('is-over-budget', 'is-near-budget');
+    }
   }
 
   let notesExpanded = false;
 
-  function renderBottomBar(state, handlers) {
-    const {
-      slug,
-      labels = [],
-      note = null
-    } = state;
+  // Keep personal note text out of the page's ordinary DOM.
+  function mountEditor(parent, textarea) {
+    const host = document.createElement('div');
+    host.setAttribute('role', 'textbox');
+    host.setAttribute('aria-label', 'Problem notes');
+    const shadow = host.attachShadow({ mode: 'closed' });
+    textarea.setAttribute('aria-label', 'Problem notes');
+    textarea.style.cssText =
+      'font:14px/1.5 system-ui;color:inherit;background:transparent;border:1px solid #8888;border-radius:8px;width:100%;min-height:110px;padding:10px;box-sizing:border-box;resize:vertical';
+    shadow.append(textarea);
+    parent.append(host);
+  }
+  function bindEditor(input, status, slug, title) {
+    let version = 0;
+    input.addEventListener('input', async (e) => {
+      if (!e.isTrusted) return;
+      const id = ++version;
+      status.textContent = 'Saving…';
+      try {
+        const saved = await LCFP.Notes.saveNote(slug, input.value, title);
+        if (version === id) status.textContent = saved ? 'Saved locally' : 'Cleared';
+      } catch {
+        status.textContent = 'Save failed. Copy your note before reloading.';
+      }
+    });
+  }
+  let bottomKey;
+  let editor;
+  function renderBottomBar(state) {
+    const { slug, labels = [], note = null } = state;
 
     const theme = detectTheme();
     const desc = document.querySelector('[data-track-load="description_content"]');
     if (!desc || !desc.parentElement) return null;
 
     let bottom = document.getElementById('lcfp-bottom-bar');
+    const key = JSON.stringify([slug, labels, theme, notesExpanded, !!note]);
+    if (bottom && (bottomKey === key || (notesExpanded && editor?.matches(':focus')))) {
+      if (editor && !editor.matches(':focus')) editor.value = note?.content || '';
+      return bottom;
+    }
+    bottomKey = key;
+    editor = null;
     if (!bottom) {
       bottom = document.createElement('div');
       bottom.id = 'lcfp-bottom-bar';
@@ -301,12 +398,16 @@
     const notesBtn = createEl(
       'button',
       `lcfp-pill-btn ${notesExpanded ? 'is-active-focus' : ''}`,
-      notesExpanded ? 'Hide Notes' : (hasNote ? 'Show Notes ●' : 'Show Notes')
+      notesExpanded ? 'Hide Notes' : hasNote ? 'Show Notes ●' : 'Show Notes'
     );
     notesBtn.type = 'button';
-    notesBtn.addEventListener('click', () => {
+    notesBtn.addEventListener('click', async (e) => {
+      if (!e.isTrusted) return;
+      state.note = await LCFP.Notes.getNote(slug);
+      if (!bottom.isConnected) return;
       notesExpanded = !notesExpanded;
-      renderBottomBar(state, handlers);
+      renderBottomBar(state);
+      if (editor) editor.focus();
     });
     row.appendChild(notesBtn);
 
@@ -332,25 +433,15 @@
       const status = createEl(
         'span',
         'lcfp-chip-label',
-        note && note.updatedAt ? `Last edited ${LCFP.Notes ? LCFP.Notes.formatLastEdited(note.updatedAt) : ''}` : 'Empty — start typing to save'
+        note && note.updatedAt
+          ? `Last edited ${LCFP.Notes ? LCFP.Notes.formatLastEdited(note.updatedAt) : ''}`
+          : 'Empty — start typing to save'
       );
       foot.appendChild(status);
 
-      let saveTimer = null;
-      ta.addEventListener('input', () => {
-        status.textContent = 'Saving...';
-        if (saveTimer) clearTimeout(saveTimer);
-        saveTimer = setTimeout(async () => {
-          if (handlers && handlers.onSaveNote) {
-            const saved = await handlers.onSaveNote(slug, ta.value);
-            status.textContent = saved && saved.updatedAt
-              ? `Saved ${LCFP.Notes ? LCFP.Notes.formatLastEdited(saved.updatedAt) : ''}`
-              : 'Cleared';
-          }
-        }, 300);
-      });
-
-      panel.appendChild(ta);
+      editor = ta;
+      bindEditor(ta, status, slug, state.title);
+      mountEditor(panel, ta);
       panel.appendChild(foot);
       bottom.appendChild(panel);
     }
@@ -362,6 +453,9 @@
   }
 
   function removeInfoBar() {
+    notesExpanded = false;
+    editor = lastBar = null;
+    document.querySelectorAll('.lcfp-capsule-host').forEach((el) => el.classList.remove('lcfp-capsule-host'));
     const bar = document.getElementById('lcfp-info-bar');
     if (bar) bar.remove();
     const bottom = document.getElementById('lcfp-bottom-bar');
@@ -371,6 +465,8 @@
   }
 
   LCFP.ProblemInfo = {
+    mountEditor,
+    bindEditor,
     detectTheme,
     extractDomProblemMetadata,
     renderInfoBar,

@@ -60,22 +60,30 @@
   let currentSettings = null;
   let revealedSpoilers = [];
   let timerTick = null;
-  let notesSaveTimeout = null;
+  let context = null;
+  let toastTimer;
+  function notify(message) {
+    clearTimeout(toastTimer);
+    $('toast').textContent = message;
+    toastTimer = setTimeout(() => ($('toast').textContent = ''), 3200);
+  }
+  window.addEventListener('unhandledrejection', (event) => {
+    event.preventDefault();
+    notify('Could not complete this action. Check local storage and reopen Focus+.');
+  });
 
   function $(id) {
-    return document.getElementById(id);
+    return /** @type {PopupControl} */ (document.getElementById(id));
   }
 
   function extractSlugFromUrl(url) {
     if (!url) return null;
     try {
       const u = new URL(url);
-      if (!/leetcode\.(com|cn)$/i.test(u.hostname)) return null;
-      const m = u.pathname.match(/^\/problems\/([a-z0-9-]+)(?:\/|$)/i);
-      if (!m) return null;
-      const slug = m[1].toLowerCase();
-      return slug === 'all' || slug === 'tag' ? null : slug;
-    } catch (_) {
+      return ['https://leetcode.com', 'https://leetcode.cn'].includes(u.origin)
+        ? LCFP.Navigation.extractProblemSlug(u.pathname)
+        : null;
+    } catch {
       return null;
     }
   }
@@ -93,7 +101,7 @@
           }
           resolve(resp || null);
         });
-      } catch (_) {
+      } catch {
         resolve(null);
       }
     });
@@ -102,31 +110,106 @@
   function setTheme(theme) {
     const t = theme === 'dark' ? 'dark' : 'light';
     document.body.setAttribute('data-theme', t);
+    $('theme-toggle-btn').setAttribute('aria-label', t === 'dark' ? 'Use light theme' : 'Use dark theme');
     try {
       localStorage.setItem('lcfp_popup_theme', t);
-    } catch (_) {
-      // ignore
+    } catch {
+      // Browser storage may be disabled. The in-memory theme still works.
     }
   }
 
-  function initTabs() {
-    const buttons = document.querySelectorAll('.tab-btn');
-    const panels = document.querySelectorAll('.tab-panel');
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-tab');
-        buttons.forEach((b) => {
-          const active = b.getAttribute('data-tab') === target;
-          b.classList.toggle('is-active', active);
-          b.setAttribute('aria-selected', String(active));
-        });
-        panels.forEach((p) => {
-          const active = p.id === `panel-${target}`;
-          p.classList.toggle('is-active', active);
-          p.hidden = !active;
-        });
-      });
+  function showPanel(name) {
+    document.querySelectorAll('button.tab-btn').forEach((btn) => {
+      const active = btn.getAttribute('data-tab') === name;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
     });
+    document.querySelector('nav').hidden = name === 'insights';
+    $('settings').classList.toggle('is-active', name === 'settings');
+    for (const panel of document.querySelectorAll('section.tab-panel'))
+      panel.toggleAttribute('hidden', panel.id !== 'panel-' + name);
+    document.querySelector('main').scrollTop = 0;
+  }
+  function initTabs() {
+    const tabs = [...document.querySelectorAll('button.tab-btn')].filter(
+      (x) => x instanceof HTMLButtonElement
+    );
+    tabs.forEach((btn, i) => {
+      btn.onclick = () => showPanel(btn.dataset.tab);
+      btn.onkeydown = (e) => {
+        const index = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: tabs.length - 1 }[e.key];
+        if (typeof index !== 'number') return;
+        e.preventDefault();
+        const target = tabs[(index + tabs.length) % tabs.length];
+        target.focus();
+        target.click();
+      };
+    });
+    $('settings').onclick = () => showPanel($('panel-settings').hidden ? 'settings' : 'problem');
+    $('progress').onclick = () => showPanel('goals');
+    $('back').onclick = () => {
+      showPanel('problem');
+      $('insights').focus();
+    };
+    $('insights').onclick = () => {
+      showPanel('insights');
+      $('back').focus();
+      LCFP.Insights.open(currentSlug, currentMeta, currentSettings.companyInsights);
+    };
+    $('import-data-input').parentElement.onkeydown = (e) => {
+      if (['Enter', ' '].includes(e.key)) {
+        e.preventDefault();
+        $('import-data-input').click();
+      }
+    };
+    for (const section of document.querySelectorAll('.tools details')) {
+      if (!(section instanceof HTMLDetailsElement)) continue;
+      section.ontoggle = () => {
+        if (section.open) {
+          section.scrollIntoView({ block: 'nearest' });
+          if (section.contains($('related-list'))) renderRelatedProblems();
+        }
+      };
+    }
+  }
+
+  function renderPrivacy() {
+    const { focusMode: focus, spoilerMode: spoiler, visibility } = currentSettings;
+    for (const [key, id] of Object.entries({
+      difficulty: 'prob-diff',
+      rating: 'rating-data',
+      contestInfo: 'contest-data',
+      similarQuestions: 'related-meta'
+    })) {
+      const hide =
+        visibility[key] === false ||
+        (focus.enabled && focus['hide' + key[0].toUpperCase() + key.slice(1)]) ||
+        (spoiler.enabled && spoiler[key] && !revealedSpoilers.includes(key));
+      const el = key === 'similarQuestions' ? $(id).closest('details') : $(id);
+      el.hidden = !!hide;
+    }
+    $('contest-data').style.borderLeftWidth = $('rating-data').hidden ? '0' : '';
+    $('contest-data').style.paddingLeft = $('rating-data').hidden ? '0' : '';
+    $('show-insights').checked = currentSettings.companyInsights;
+    $('insights-title').textContent = $('companies-meta').textContent = currentSettings.companyInsights
+      ? 'Company insights'
+      : 'Personal company tags';
+    $('quick-focus').checked = focus.enabled;
+    $('quick-spoiler').checked = spoiler.enabled;
+    const { pathname, search } = currentUrlParts();
+    $('quick-contest').checked = Boolean(
+      LCFP.Contest && LCFP.Contest.isContestActive(currentSettings, pathname, search)
+    );
+  }
+
+  function currentUrlParts() {
+    try {
+      if (!context || !context.url) return { pathname: '', search: '' };
+      const u = new URL(context.url);
+      return { pathname: u.pathname, search: u.search };
+    } catch {
+      return { pathname: '', search: '' };
+    }
   }
 
   function createSwitchRow(labelText, checked, onChange, extraBtn) {
@@ -148,10 +231,7 @@
     input.checked = Boolean(checked);
     input.setAttribute('aria-label', labelText);
     input.addEventListener('change', () => onChange(input.checked));
-    const slider = document.createElement('span');
-    slider.className = 'slider';
     lbl.appendChild(input);
-    lbl.appendChild(slider);
     right.appendChild(lbl);
 
     row.appendChild(right);
@@ -163,10 +243,15 @@
 
     const focusToggle = $('focus-mode-toggle');
     focusToggle.checked = Boolean(currentSettings.focusMode.enabled);
-    $('focus-badge').classList.toggle('is-hidden', !currentSettings.focusMode.enabled);
+    renderPrivacy();
 
     const spoilerToggle = $('spoiler-mode-toggle');
     spoilerToggle.checked = Boolean(currentSettings.spoilerMode.enabled);
+
+    const contestToggle = $('contest-mode-toggle');
+    contestToggle.checked = Boolean(currentSettings.contestMode?.enabled);
+    $('contest-auto-routes-toggle').checked = currentSettings.contestMode?.autoOnContestRoutes !== false;
+    $('contest-suggested-min').value = String(currentSettings.contestMode?.suggestedMinutes || 20);
 
     // Focus config checklist
     const focusList = $('focus-config-list');
@@ -175,6 +260,7 @@
       focusList.appendChild(
         createSwitchRow(item.label, currentSettings.focusMode[item.key], async (val) => {
           currentSettings = await LCFP.Storage.saveSettings({ focusMode: { [item.key]: val } });
+          renderPrivacy();
         })
       );
     }
@@ -203,6 +289,7 @@
           currentSettings.spoilerMode[item.key],
           async (val) => {
             currentSettings = await LCFP.Storage.saveSettings({ spoilerMode: { [item.key]: val } });
+            renderPrivacy();
           },
           revealBtn
         )
@@ -216,6 +303,7 @@
       visList.appendChild(
         createSwitchRow(item.label, currentSettings.visibility[item.key] !== false, async (val) => {
           currentSettings = await LCFP.Storage.saveSettings({ visibility: { [item.key]: val } });
+          renderPrivacy();
         })
       );
     }
@@ -228,8 +316,8 @@
       timerTick = null;
     }
 
-    const updateView = async () => {
-      const state = await LCFP.Timer.getTimerState(currentSlug);
+    const state = await LCFP.Timer.getTimerState(currentSlug);
+    const updateView = () => {
       const ms = LCFP.Timer.computeElapsedMs(state, Date.now());
       $('timer-display').textContent = LCFP.Timer.formatDuration(ms);
       $('timer-start-btn').classList.toggle('is-hidden', state.running);
@@ -239,40 +327,39 @@
       } else {
         $('timer-start-btn').textContent = 'Start';
       }
-      return state;
     };
-
-    const st = await updateView();
-    if (st.running) {
+    updateView();
+    if (state.running) {
       timerTick = setInterval(updateView, 1000);
     }
   }
 
-  async function renderProblemTab(pageCtx) {
-    if (!currentSlug) {
-      $('no-problem-state').classList.remove('is-hidden');
-      $('problem-workspace').classList.add('is-hidden');
-      $('header-context').textContent = 'Open a LeetCode problem';
-      return;
-    }
-
-    $('no-problem-state').classList.add('is-hidden');
-    $('problem-workspace').classList.remove('is-hidden');
-
-    const ratingInfo = (pageCtx && pageCtx.ratingInfo) || (await LCFP.RatingService.getProblemRating(currentSlug));
+  function renderSummary(pageCtx, ratingInfo) {
     const domMeta = pageCtx && pageCtx.domMeta;
 
     const title = (domMeta && domMeta.title) || (ratingInfo && ratingInfo.title) || currentSlug;
     const difficulty = (domMeta && domMeta.difficulty) || (ratingInfo && ratingInfo.difficulty) || null;
     const rating = ratingInfo && typeof ratingInfo.rating === 'number' ? ratingInfo.rating : null;
-    const topicTags = (domMeta && domMeta.topicTags && domMeta.topicTags.length)
-      ? domMeta.topicTags
-      : (ratingInfo && ratingInfo.topicTags ? ratingInfo.topicTags : []);
+    const topicTags =
+      domMeta && domMeta.topicTags && domMeta.topicTags.length
+        ? domMeta.topicTags
+        : ratingInfo && ratingInfo.topicTags
+          ? ratingInfo.topicTags
+          : [];
 
     currentMeta = { title, difficulty, rating, topicTags };
 
-    $('header-context').textContent = title;
     $('prob-title').textContent = title;
+    const sub = pageCtx?.submission;
+    $('submission').textContent = sub?.available
+      ? [
+          sub.latestResult,
+          sub.totalAttempts && sub.totalAttempts + ' visible attempts',
+          sub.lastAttemptedDate
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : '';
 
     const diffEl = $('prob-diff');
     diffEl.className = 'badge';
@@ -296,7 +383,7 @@
         rangeBadge.classList.add('is-hidden');
       }
     } else {
-      $('prob-rating').textContent = 'Rating unavailable';
+      $('prob-rating').textContent = 'Unrated';
       $('prob-range-badge').classList.add('is-hidden');
     }
 
@@ -306,16 +393,52 @@
       if (ratingInfo.position) parts.push(ratingInfo.position);
       $('prob-contest').textContent = parts.join(' • ');
     } else {
-      $('prob-contest').textContent = 'Non-contest problem';
+      $('prob-contest').textContent = 'No contest data';
     }
 
+    renderContestStats(pageCtx?.contestStats, ratingInfo);
+  }
+
+  async function renderContestStats(pageStats, ratingInfo) {
+    const row = $('contest-stats-row');
+    if (!row || !LCFP.Contest) return;
+    const stats = pageStats || (currentSlug ? await LCFP.Contest.getStats(currentSlug) : LCFP.Contest.emptyStats());
+    const { pathname, search } = currentUrlParts();
+    const contestActive = LCFP.Contest.isContestActive(currentSettings, pathname, search);
+    if (!contestActive && (!stats || stats.shifts === 0)) {
+      row.classList.add('is-hidden');
+      return;
+    }
+    row.classList.remove('is-hidden');
+    const awayStr =
+      stats.awayMs > 0 ? ` (${LCFP.Contest.formatAwayDuration(stats.awayMs)} away)` : '';
+    $('contest-shifts-text').textContent = `Shifts: ${stats.shifts}${awayStr}`;
+    const targetMin = LCFP.Contest.getSuggestedMinutes(currentSettings, ratingInfo);
+    $('contest-target-text').textContent = `Target: ${targetMin}m`;
+  }
+
+  async function renderProblemTab(pageCtx) {
+    if (!currentSlug) {
+      $('no-problem-state').classList.remove('is-hidden');
+      $('problem-workspace').classList.add('is-hidden');
+
+      return;
+    }
+
+    $('no-problem-state').classList.add('is-hidden');
+    $('problem-workspace').classList.remove('is-hidden');
+
+    const ratingInfo =
+      (pageCtx && pageCtx.ratingInfo) || (await LCFP.RatingService.getProblemRating(currentSlug));
+    renderSummary(pageCtx, ratingInfo);
+
     // Timer
-    $('timer-autostart').checked = Boolean(currentSettings.timerSettings && currentSettings.timerSettings.autoStart);
     await renderTimer();
 
     // Revision
     const rev = await LCFP.Revision.getStatus(currentSlug);
     $('revision-select').value = rev.status || 'not_attempted';
+    $('tags-meta').textContent = LCFP.Revision.getStatusLabel(rev.status);
 
     // Labels
     await renderProblemLabels();
@@ -329,31 +452,12 @@
     await renderCompanyTags();
 
     // Related Problems
-    await renderRelatedProblems();
+    $('related-list').textContent = '';
+    if ($('related-list').closest('details').open) await renderRelatedProblems();
   }
 
   async function renderCompanyTags() {
     if (!currentSlug || !LCFP.CompanyTags) return;
-    const info = await LCFP.CompanyTags.getCommunityTags(currentSlug);
-    $('company-source-meta').textContent = `Unofficial (${info.license}) • ${info.source} • Updated ${info.lastUpdated}`;
-
-    const commBox = $('community-companies-list');
-    commBox.textContent = '';
-    if (info.companies.length === 0) {
-      const empty = document.createElement('span');
-      empty.className = 'muted-small';
-      empty.textContent = 'No community-reported company tags for this problem.';
-      commBox.appendChild(empty);
-    } else {
-      for (const company of info.companies) {
-        const chip = document.createElement('span');
-        chip.className = 'label-chip';
-        chip.textContent = company;
-        chip.title = info.disclaimer;
-        commBox.appendChild(chip);
-      }
-    }
-
     const personal = await LCFP.CompanyTags.getPersonalTags(currentSlug);
     const persBox = $('personal-companies-list');
     persBox.textContent = '';
@@ -374,6 +478,7 @@
         del.className = 'label-chip-del';
         del.textContent = '×';
         del.title = `Remove "${company}"`;
+        del.setAttribute('aria-label', del.title);
         del.addEventListener('click', async () => {
           await LCFP.CompanyTags.removePersonalTag(currentSlug, company);
           await renderCompanyTags();
@@ -386,10 +491,11 @@
 
   function updateNotesEmptyState(note) {
     const hasContent = Boolean(note && note.content && note.content.trim());
+    $('notes-meta').textContent = hasContent ? 'Saved' : 'Add note';
+    $('notes-copy-btn').disabled = $('notes-delete-btn').disabled = !hasContent;
     $('notes-empty-hint').classList.toggle('is-hidden', hasContent);
-    $('notes-updated').textContent = hasContent && note.updatedAt
-      ? `Edited ${LCFP.Notes.formatLastEdited(note.updatedAt)}`
-      : 'No notes yet';
+    $('notes-updated').textContent =
+      hasContent && note.updatedAt ? `Edited ${LCFP.Notes.formatLastEdited(note.updatedAt)}` : 'No notes yet';
   }
 
   async function renderProblemLabels() {
@@ -418,7 +524,7 @@
 
   async function renderRelatedProblems() {
     const container = $('related-list');
-    container.textContent = '';
+    if (container.childElementCount) return;
     const allProblems = await LCFP.RatingService.getAllProblems();
     const { items, reason } = LCFP.Recommendations.getRelatedProblems(
       { slug: currentSlug, ...currentMeta },
@@ -442,7 +548,9 @@
       top.className = 'list-item-top';
       const link = document.createElement('a');
       link.className = 'list-link';
-      link.href = item.url;
+      const url = LCFP.CompanyTags.problemURL(item.slug);
+      if (!url) continue;
+      link.href = url;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
       link.textContent = item.title;
@@ -493,7 +601,9 @@
 
         const link = document.createElement('a');
         link.className = 'list-link';
-        link.href = item.url;
+        const url = LCFP.CompanyTags.problemURL(item.slug);
+        if (!url) continue;
+        link.href = url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = item.title;
@@ -542,7 +652,9 @@
 
         const link = document.createElement('a');
         link.className = 'list-link';
-        link.href = item.url;
+        const url = LCFP.CompanyTags.problemURL(item.slug);
+        if (!url) continue;
+        link.href = url;
         link.target = '_blank';
         link.rel = 'noopener noreferrer';
         link.textContent = item.title;
@@ -573,6 +685,7 @@
         del.className = 'label-chip-del';
         del.textContent = '×';
         del.title = `Delete custom label "${lbl}"`;
+        del.setAttribute('aria-label', del.title);
         del.addEventListener('click', async () => {
           await LCFP.Labels.deleteCustomLabel(lbl);
           await renderProblemLabels();
@@ -589,6 +702,12 @@
     $('goal-today-count').textContent = String(g.completedTodayCount);
     $('goal-target-display').textContent = String(g.dailyTarget);
     const pct = Math.min(100, Math.round((g.completedTodayCount / g.dailyTarget) * 100));
+    $('today').textContent = g.completedTodayCount + ' / ' + g.dailyTarget + ' today';
+    $('fill').style.width = pct + '%';
+    $('progress').setAttribute(
+      'aria-label',
+      g.completedTodayCount + ' of ' + g.dailyTarget + ' today. Open goals'
+    );
     $('goal-pct').textContent = `${pct}%`;
     $('goal-progress-bar').style.width = `${pct}%`;
 
@@ -607,11 +726,14 @@
       customInput.classList.remove('is-hidden');
     }
 
-    $('mark-complete-btn').disabled = !currentSlug;
+    const done = g.completedToday.includes(currentSlug);
+    $('mark-complete-btn').disabled = !currentSlug || done;
+    $('mark-complete-btn').textContent = done ? 'Completed today' : 'Mark current done';
   }
 
   async function renderSettingsTab() {
     if (!currentSettings) return;
+    $('timer-autostart').checked = currentSettings.timerSettings.autoStart;
     const rp = currentSettings.ratingPrefs;
     $('pref-target-rating').value = rp.targetRating;
     $('pref-comfort-delta').value = rp.comfortableDelta;
@@ -628,6 +750,7 @@
       lbl.htmlFor = `sc-${item.key}`;
       const input = document.createElement('input');
       input.type = 'text';
+      input.maxLength = 60;
       input.id = `sc-${item.key}`;
       input.className = 'text-input';
       input.value = currentSettings.shortcuts[item.key] || '';
@@ -637,12 +760,45 @@
       scList.appendChild(row);
     }
 
+    await renderCache();
+  }
+
+  async function renderCache() {
     const cache = await LCFP.RatingService.getCacheInfo();
     const dateStr = cache.updatedAt ? new Date(cache.updatedAt).toLocaleString() : 'Never';
-    $('cache-status-text').textContent = `${cache.count} problems cached (${cache.source}) • Updated: ${dateStr}`;
+    $('cache-status-text').textContent = !cache.count
+      ? 'Using bundled ratings. Refresh to check GitHub.'
+      : `${cache.count} problems cached (${cache.source}) • Updated: ${dateStr}`;
   }
 
   function bindEvents() {
+    $('show-insights').onchange = async () => {
+      currentSettings = await LCFP.Storage.saveSettings({ companyInsights: $('show-insights').checked });
+      renderPrivacy();
+    };
+    for (const key of ['focus', 'spoiler', 'contest']) {
+      $('quick-' + key).onchange = () => $(key + '-mode-toggle').click();
+    }
+    const dialog = document.querySelector('dialog');
+    $('pay').setAttribute('href', 'upi://pay?pa=' + encodeURIComponent($('upi').textContent) + '&cu=INR');
+    $('support').onclick = () => dialog.showModal();
+    $('close').onclick = () => dialog.close();
+    let copied;
+    $('copy').onclick = async () => {
+      const label = $('copy').querySelector('span');
+      try {
+        await navigator.clipboard.writeText($('upi').textContent);
+        label.textContent = 'Copied!';
+        $('copy').classList.add('done');
+      } catch {
+        label.textContent = 'Select the ID to copy manually';
+      }
+      clearTimeout(copied);
+      copied = setTimeout(() => {
+        label.textContent = 'Copy UPI ID';
+        $('copy').classList.remove('done');
+      }, 2000);
+    };
     // Theme toggle
     $('theme-toggle-btn').addEventListener('click', () => {
       const cur = document.body.getAttribute('data-theme');
@@ -650,18 +806,22 @@
     });
 
     // Focus Mode toggle
-    $('focus-mode-toggle').addEventListener('change', async (e) => {
-      currentSettings = await LCFP.Storage.saveSettings({ focusMode: { enabled: e.target.checked } });
+    $('focus-mode-toggle').addEventListener('change', async () => {
+      currentSettings = await LCFP.Storage.saveSettings({
+        focusMode: { enabled: $('focus-mode-toggle').checked }
+      });
       renderDisplayAndModes();
     });
 
     // Spoiler Mode toggle & actions
-    $('spoiler-mode-toggle').addEventListener('change', async (e) => {
-      if (e.target.checked) {
+    $('spoiler-mode-toggle').addEventListener('change', async () => {
+      if ($('spoiler-mode-toggle').checked) {
         await sendToActiveTab({ type: 'LCFP_HIDE_ALL_SPOILERS' });
         revealedSpoilers = [];
       }
-      currentSettings = await LCFP.Storage.saveSettings({ spoilerMode: { enabled: e.target.checked } });
+      currentSettings = await LCFP.Storage.saveSettings({
+        spoilerMode: { enabled: $('spoiler-mode-toggle').checked }
+      });
       renderDisplayAndModes();
     });
 
@@ -677,6 +837,40 @@
       await sendToActiveTab({ type: 'LCFP_HIDE_ALL_SPOILERS' });
       revealedSpoilers = [];
       renderDisplayAndModes();
+    });
+
+    // Contest Mode toggle & settings
+    $('contest-mode-toggle').addEventListener('change', async () => {
+      currentSettings = await LCFP.Storage.saveSettings({
+        contestMode: { enabled: $('contest-mode-toggle').checked }
+      });
+      renderDisplayAndModes();
+      renderContestStats(null, currentRatingInfo);
+    });
+
+    $('contest-auto-routes-toggle').addEventListener('change', async () => {
+      currentSettings = await LCFP.Storage.saveSettings({
+        contestMode: { autoOnContestRoutes: $('contest-auto-routes-toggle').checked }
+      });
+      renderPrivacy();
+      renderContestStats(null, currentRatingInfo);
+    });
+
+    $('contest-suggested-min').addEventListener('change', async () => {
+      const val = Number($('contest-suggested-min').value);
+      const clamped = Number.isFinite(val) ? Math.min(180, Math.max(1, Math.round(val))) : 20;
+      $('contest-suggested-min').value = String(clamped);
+      currentSettings = await LCFP.Storage.saveSettings({
+        contestMode: { suggestedMinutes: clamped }
+      });
+      renderContestStats(null, currentRatingInfo);
+    });
+
+    $('contest-reset-shifts-btn').addEventListener('click', async () => {
+      if (!currentSlug || !LCFP.Contest) return;
+      const reset = await LCFP.Contest.resetStats(currentSlug);
+      renderContestStats(reset, currentRatingInfo);
+      notify('Shift count reset for this question.');
     });
 
     // Restore All Elements
@@ -706,16 +900,17 @@
       await renderTimer();
     });
 
-    $('timer-autostart').addEventListener('change', async (e) => {
+    $('timer-autostart').addEventListener('change', async () => {
       currentSettings = await LCFP.Storage.saveSettings({
-        timerSettings: { autoStart: e.target.checked }
+        timerSettings: { autoStart: $('timer-autostart').checked }
       });
     });
 
     // Revision Status
-    $('revision-select').addEventListener('change', async (e) => {
+    $('revision-select').addEventListener('change', async () => {
       if (!currentSlug) return;
-      const val = e.target.value;
+      const val = $('revision-select').value;
+      $('tags-meta').textContent = LCFP.Revision.getStatusLabel(val);
       await LCFP.Revision.setStatus(currentSlug, val, currentMeta);
       if (val === 'solved_confidently' || val === 'needed_help') {
         await LCFP.Goals.recordProblemCompletion(currentSlug);
@@ -757,15 +952,15 @@
     $('saved-label-filter').addEventListener('change', renderSavedTab);
 
     // Notes
-    $('notes-textarea').addEventListener('input', (e) => {
-      if (!currentSlug) return;
-      $('notes-updated').textContent = 'Saving...';
-      if (notesSaveTimeout) clearTimeout(notesSaveTimeout);
-      const val = e.target.value;
-      notesSaveTimeout = setTimeout(async () => {
-        const saved = await LCFP.Notes.saveNote(currentSlug, val, currentMeta.title);
-        updateNotesEmptyState(saved);
-      }, 250);
+    $('notes-textarea').addEventListener('input', async () => {
+      const value = $('notes-textarea').value;
+      $('notes-updated').textContent = 'Saving…';
+      try {
+        const saved = await LCFP.Notes.saveNote(currentSlug, value, currentMeta.title);
+        if (value === $('notes-textarea').value) updateNotesEmptyState(saved);
+      } catch {
+        $('notes-updated').textContent = 'Save failed. Copy your note before closing.';
+      }
     });
 
     $('notes-copy-btn').addEventListener('click', async () => {
@@ -774,7 +969,7 @@
       try {
         await navigator.clipboard.writeText(txt);
         $('notes-updated').textContent = 'Copied to clipboard';
-      } catch (_) {
+      } catch {
         $('notes-updated').textContent = 'Copy failed';
       }
     });
@@ -802,35 +997,44 @@
       await renderGoalsTab();
     });
 
-    $('goal-target-preset').addEventListener('change', async (e) => {
+    $('goal-target-preset').addEventListener('change', async () => {
       const custom = $('goal-target-custom');
-      if (e.target.value === 'custom') {
+      if ($('goal-target-preset').value === 'custom') {
         custom.classList.remove('is-hidden');
         await LCFP.Goals.setDailyTarget(custom.value);
       } else {
         custom.classList.add('is-hidden');
-        await LCFP.Goals.setDailyTarget(e.target.value);
+        await LCFP.Goals.setDailyTarget($('goal-target-preset').value);
       }
       await renderGoalsTab();
     });
 
-    $('goal-target-custom').addEventListener('change', async (e) => {
-      await LCFP.Goals.setDailyTarget(e.target.value);
+    $('goal-target-custom').addEventListener('change', async () => {
+      await LCFP.Goals.setDailyTarget($('goal-target-custom').value);
       await renderGoalsTab();
     });
 
     // Settings: Rating Prefs
     $('save-rating-prefs-btn').addEventListener('click', async () => {
+      const fields = [...document.querySelectorAll('.form-grid input')].filter(
+        (x) => x instanceof HTMLInputElement
+      );
+      if (
+        fields.some((input) => !input.value || !input.reportValidity()) ||
+        +fields[1].value > +fields[2].value ||
+        +fields[2].value > +fields[3].value
+      )
+        return notify('Check the rating and use increasing thresholds.');
       currentSettings = await LCFP.Storage.saveSettings({
         ratingPrefs: {
-          targetRating: Number($('pref-target-rating').value) || 1600,
-          comfortableDelta: Number($('pref-comfort-delta').value) || -150,
-          suitableDelta: Number($('pref-suitable-delta').value) || 100,
-          challengingDelta: Number($('pref-challenge-delta').value) || 300
+          targetRating: Number($('pref-target-rating').value),
+          comfortableDelta: Number($('pref-comfort-delta').value),
+          suitableDelta: Number($('pref-suitable-delta').value),
+          challengingDelta: Number($('pref-challenge-delta').value)
         }
       });
-      $('settings-feedback').textContent = 'Rating preferences saved.';
-      if (currentSlug) await renderProblemTab(null);
+      notify('Rating preferences saved.');
+      if (currentSlug) await renderProblemTab(context);
     });
 
     // Settings: Shortcuts
@@ -838,19 +1042,32 @@
       const nextShortcuts = {};
       for (const item of SHORTCUT_ITEMS) {
         const raw = $(`sc-${item.key}`).value;
-        nextShortcuts[item.key] = LCFP.Shortcuts.normalizeCombo(raw) || LCFP.Storage.DEFAULT_SHORTCUTS[item.key];
+        nextShortcuts[item.key] =
+          LCFP.Shortcuts.normalizeCombo(raw) || LCFP.Storage.DEFAULT_SHORTCUTS[item.key];
       }
+      if (new Set(Object.values(nextShortcuts)).size !== SHORTCUT_ITEMS.length)
+        return notify('Choose a different combination for each action.');
       currentSettings = await LCFP.Storage.saveSettings({ shortcuts: nextShortcuts });
-      $('settings-feedback').textContent = 'Keyboard shortcuts saved.';
+      notify('Keyboard shortcuts saved.');
       await renderSettingsTab();
     });
 
     // Settings: Refresh Dataset
     $('refresh-dataset-btn').addEventListener('click', async () => {
+      $('refresh-dataset-btn').disabled = true;
       $('cache-status-text').textContent = 'Refreshing dataset...';
-      await LCFP.RatingService.ensureLoaded(true);
-      await renderSettingsTab();
-      if (currentSlug) await renderProblemTab(null);
+      try {
+        await LCFP.RatingService.ensureLoaded(true);
+      } catch {
+        $('cache-status-text').textContent = 'Refresh failed. Local ratings are still available.';
+        return;
+      } finally {
+        $('refresh-dataset-btn').disabled = false;
+      }
+      if (context) context.ratingInfo = await LCFP.RatingService.getProblemRating(currentSlug);
+      notify('Ratings refreshed.');
+      await renderCache();
+      if (currentSlug) renderSummary(context, await LCFP.RatingService.getProblemRating(currentSlug));
     });
 
     // Settings: Export JSON
@@ -863,33 +1080,35 @@
       a.download = `leetcode-focus-plus-backup-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      $('settings-feedback').textContent = 'Exported JSON backup.';
+      notify('Exported JSON backup.');
     });
 
     // Settings: Import JSON
-    $('import-data-input').addEventListener('change', async (e) => {
-      const file = e.target.files && e.target.files[0];
+    $('import-data-input').addEventListener('change', async () => {
+      const file = $('import-data-input').files && $('import-data-input').files[0];
       if (!file) return;
       try {
+        if (file.size > 10 * 1024 * 1024) return notify('Backup exceeds 10 MB.');
+        if (!confirm('Replace all local practice data and settings with this backup?')) return;
         const text = await file.text();
         const res = await LCFP.Storage.importAllData(text);
         if (!res.ok) {
-          $('settings-feedback').textContent = `Import failed: ${res.error}`;
+          notify(`Import failed: ${res.error}`);
         } else {
-          $('settings-feedback').textContent = 'Data imported successfully.';
+          notify('Data imported successfully.');
           await boot();
         }
       } catch (err) {
-        $('settings-feedback').textContent = `Import failed: ${err.message}`;
+        notify(`Import failed: ${err.message}`);
       } finally {
-        e.target.value = '';
+        $('import-data-input').value = '';
       }
     });
 
     // Settings: Reset Settings
     $('reset-settings-btn').addEventListener('click', async () => {
       currentSettings = await LCFP.Storage.resetSettings();
-      $('settings-feedback').textContent = 'Settings reset to defaults.';
+      notify('Settings reset to defaults.');
       renderDisplayAndModes();
       await renderSettingsTab();
     });
@@ -905,8 +1124,10 @@
 
     $('delete-all-yes').addEventListener('click', async () => {
       await LCFP.Storage.deleteAllData();
+      localStorage.removeItem('lcfp_popup_theme');
+      LCFP.RatingService.invalidate();
       $('delete-all-confirm').classList.add('is-hidden');
-      $('settings-feedback').textContent = 'All local data deleted.';
+      notify('All local data deleted.');
       await boot();
     });
   }
@@ -917,21 +1138,28 @@
     let savedTheme = null;
     try {
       savedTheme = localStorage.getItem('lcfp_popup_theme');
-    } catch (_) {
-      // ignore
+    } catch {
+      // Browser storage may be disabled. The in-memory theme still works.
     }
 
     let pageCtx = null;
+    currentSlug = null;
+    revealedSpoilers = [];
     if (chrome.tabs && chrome.tabs.query) {
-      const tabs = await new Promise((resolve) => chrome.tabs.query({ active: true, currentWindow: true }, resolve));
+      const tabs = await new Promise((resolve) =>
+        chrome.tabs.query({ active: true, currentWindow: true }, resolve)
+      );
       const tab = tabs && tabs[0];
       if (tab) {
         activeTabId = tab.id;
         currentSlug = extractSlugFromUrl(tab.url);
-        if (currentSlug) {
+        if (currentSlug || !tab.url) {
           pageCtx = await sendToActiveTab({ type: 'LCFP_GET_PAGE_CONTEXT' });
-          if (pageCtx && pageCtx.slug) {
-            currentSlug = pageCtx.slug;
+          // Keyboard activation may not grant activeTab. Only accept a validated problem route.
+          if (!tab.url && LCFP.CompanyTags.problemURL(pageCtx?.slug)) currentSlug = pageCtx.slug;
+          if (currentSlug && pageCtx?.slug !== currentSlug) {
+            pageCtx = null;
+            notify('Reload this LeetCode tab to reconnect page controls.');
           }
           if (pageCtx && Array.isArray(pageCtx.revealedSpoilers)) {
             revealedSpoilers = pageCtx.revealedSpoilers;
@@ -946,16 +1174,37 @@
       setTheme(pageCtx.theme);
     }
 
-    await renderProblemTab(pageCtx);
+    context = pageCtx;
     renderDisplayAndModes();
-    await renderSavedTab();
-    await renderGoalsTab();
-    await renderSettingsTab();
+    await Promise.all([renderProblemTab(pageCtx), renderSavedTab(), renderGoalsTab(), renderSettingsTab()]);
+    $('loading').hidden = true;
+    document.querySelector('main').hidden = false;
   }
 
   document.addEventListener('DOMContentLoaded', async () => {
     initTabs();
     bindEvents();
-    await boot();
+    chrome.storage.onChanged.addListener(async (changes, area) => {
+      const update = changes[LCFP.Storage.STORAGE_KEYS.RATING_CACHE];
+      if (area !== 'local' || !update?.newValue || !currentSettings) return;
+      await renderCache();
+      if (!currentSlug) return;
+      LCFP.RatingService.invalidate();
+      const info = await LCFP.RatingService.getProblemRating(currentSlug);
+      if (context) context.ratingInfo = info;
+      renderSummary(context, info);
+      $('related-list').replaceChildren();
+      if ($('related-list').closest('details').open) await renderRelatedProblems();
+    });
+    try {
+      await boot();
+    } catch {
+      $('loading').hidden = true;
+      const retry = document.createElement('button');
+      retry.textContent = 'Local data unavailable. Retry';
+      retry.onclick = () => location.reload();
+      document.querySelector('main').replaceChildren(retry);
+      document.querySelector('main').hidden = false;
+    }
   });
 })();

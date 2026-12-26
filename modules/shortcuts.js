@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   function isEditableTarget(target) {
@@ -29,7 +30,10 @@
 
   function normalizeCombo(combo) {
     if (!combo || typeof combo !== 'string') return '';
-    const parts = combo.split('+').map((p) => p.trim()).filter(Boolean);
+    const parts = combo
+      .split('+')
+      .map((p) => p.trim())
+      .filter(Boolean);
     const mods = [];
     let main = '';
     for (const p of parts) {
@@ -48,7 +52,7 @@
 
   function createShortcutListener(getShortcuts, handlers) {
     function onKeyDown(e) {
-      if (isEditableTarget(e.target)) return;
+      if (!e.isTrusted || e.repeat || e.isComposing || isEditableTarget(e.target)) return;
       const combo = eventToCombo(e);
       if (!combo) return;
 

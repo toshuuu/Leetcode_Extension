@@ -1,19 +1,6 @@
-{
-  "source": "LeetCode Focus+ Community Dataset (Public Domain / CC0)",
-  "license": "CC0-1.0",
-  "lastUpdated": "2026-12-01",
-  "disclaimer": "Unofficial community-reported tags. Not affiliated with or sourced from LeetCode Premium.",
-  "problems": {
-    "two-sum": ["Google", "Amazon", "Meta", "Apple", "Microsoft", "Bloomberg"],
-    "longest-substring-without-repeating-characters": ["Amazon", "Google", "Meta", "Microsoft", "Adobe"],
-    "3sum": ["Meta", "Amazon", "Google", "Apple", "Microsoft"],
-    "maximum-subarray": ["Amazon", "Microsoft", "LinkedIn", "Google", "Apple"],
-    "best-time-to-buy-and-sell-stock": ["Amazon", "Meta", "Goldman Sachs", "Google", "Microsoft"],
-    "number-of-islands": ["Amazon", "Google", "Meta", "Microsoft", "Uber"],
-    "sort-the-people": ["Google", "Amazon"],
-    "maximum-sum-of-distinct-subarrays-with-length-k": ["Amazon", "Google"],
-    "total-cost-to-hire-k-workers": ["Google", "Microsoft"],
-    "house-robber-iv": ["Google", "Meta"],
-    "continuous-subarrays": ["Uber", "Google", "Amazon"]
-  }
-}
+[
+  {"company":"ByteDance","slug":"longest-substring-without-repeating-characters","title":"Longest Substring Without Repeating Characters","difficulty":"Medium","date":"2025-10-17"},
+  {"company":"ByteDance","slug":"validate-stack-sequences","title":"Validate Stack Sequences","difficulty":"Medium","date":"2025-10-20"},
+  {"company":"Kuaishou","slug":"container-with-most-water","title":"Container With Most Water","difficulty":"Medium","date":"2025-10-15"},
+  {"company":"Alibaba Health","slug":"minimum-height-trees","title":"Minimum Height Trees","difficulty":"Medium","date":"2025-10-28"}
+]

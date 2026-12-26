@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   function getRelatedProblems(currentProblem, allProblems, limit = 5) {
@@ -53,7 +54,12 @@
       }
 
       // Only include meaningful matches (at least 1 shared tag or close rating + same difficulty)
-      if (sharedTags.length > 0 || (currentRating !== null && typeof candidate.rating === 'number' && Math.abs(candidate.rating - currentRating) <= 250)) {
+      if (
+        sharedTags.length > 0 ||
+        (currentRating !== null &&
+          typeof candidate.rating === 'number' &&
+          Math.abs(candidate.rating - currentRating) <= 250)
+      ) {
         scored.push({
           slug: candidate.slug,
           title: candidate.title || candidate.slug,

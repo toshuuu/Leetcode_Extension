@@ -1,6 +1,7 @@
 (function (root) {
   'use strict';
 
+  /** @type {FocusModules} */
   const LCFP = (root.LCFocusPlus = root.LCFocusPlus || {});
 
   const STATUS_OPTIONS = [
@@ -39,7 +40,7 @@
       status: normalized,
       title: meta.title || (all[slug] && all[slug].title) || slug,
       difficulty: meta.difficulty || (all[slug] && all[slug].difficulty) || null,
-      rating: typeof meta.rating === 'number' ? meta.rating : (all[slug] ? all[slug].rating : null),
+      rating: typeof meta.rating === 'number' ? meta.rating : all[slug] ? all[slug].rating : null,
       updatedAt: new Date().toISOString()
     };
     all[slug] = entry;
