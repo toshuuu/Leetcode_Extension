@@ -6,11 +6,11 @@ A lightweight, privacy-first Chrome and Edge extension (Manifest V3) for distrac
 
 ## Screenshots
 
-### Extension Popup — Problem Workspace & Contest Mode
+### Extension Popup — Problem Workspace, Contest Mode & Suggested Problems
 
-| Problem Workspace (Focus Mode) | Contest Mode Active |
-| :---: | :---: |
-| <img src="assets/screenshots/popup-problem.png" alt="LeetCode Focus+ Popup — Problem Workspace" width="380" /> | <img src="assets/screenshots/popup-contest.png" alt="LeetCode Focus+ Popup — Contest Mode" width="380" /> |
+| Problem Workspace (Focus Mode) | Contest Mode Active | Suggested / Related Problems |
+| :---: | :---: | :---: |
+| <img src="assets/screenshots/popup-problem.png" alt="LeetCode Focus+ Popup — Problem Workspace" width="270" /> | <img src="assets/screenshots/popup-contest.png" alt="LeetCode Focus+ Popup — Contest Mode" width="270" /> | <img src="assets/screenshots/popup-related.png" alt="LeetCode Focus+ Popup — Suggested Related Problems" width="270" /> |
 
 ### In-Page Modes on LeetCode
 
