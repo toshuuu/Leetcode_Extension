@@ -644,6 +644,15 @@ dialog code {
   border-radius: 8px;
   font-size: 16px;
 }
+#upi-qr {
+  display: block;
+  margin: 12px auto;
+  width: 176px;
+  height: 176px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+}
+}
 #copy {
   width: 100%;
   margin: 10px 0 16px;
